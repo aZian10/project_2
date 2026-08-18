@@ -1,0 +1,73 @@
+version: "3.9"
+
+services:
+  # ──────────────────────────────────────────────────────────────────────────────
+  # Backend: FastAPI + LangGraph + RAG
+  # ──────────────────────────────────────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: codesentinel-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql+psycopg2://codesentinel:sentinel_pass@db:5432/codesentinel_db
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-sk-placeholder}
+      - SECRET_KEY=${SECRET_KEY:-local-dev-secret-key}
+      - LOG_LEVEL=info
+      - KNOWLEDGE_BASE_PATH=/app/knowledge-base
+    volumes:
+      - ./knowledge-base:/app/knowledge-base:ro
+      - codesentinel-tmp:/tmp/codesentinel
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  # ──────────────────────────────────────────────────────────────────────────────
+  # Frontend: React + Vite (producción con Nginx)
+  # ──────────────────────────────────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: codesentinel-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  # ──────────────────────────────────────────────────────────────────────────────
+  # Base de Datos: PostgreSQL 16
+  # ──────────────────────────────────────────────────────────────────────────────
+  db:
+    image: postgres:16-alpine
+    container_name: codesentinel-postgres
+    environment:
+      - POSTGRES_USER=codesentinel
+      - POSTGRES_PASSWORD=sentinel_pass
+      - POSTGRES_DB=codesentinel_db
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U codesentinel -d codesentinel_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres-data:
+    driver: local
+  codesentinel-tmp:
+    driver: local

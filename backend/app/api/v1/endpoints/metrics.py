@@ -1,0 +1,235 @@
+from datetime import datetime
+from typing import List, Optional
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.models.entities import Repo, AnalysisRun, Metric, Finding, ArchitectureDiff, GeneratedDoc
+from app.schemas.api import MetricResponse, FindingResponse
+from app.services.pdf_report import PDFReportGenerator
+
+router = APIRouter()
+
+
+@router.get("/{repo_id}/metrics", summary="Obtener últimas métricas y score global")
+def get_latest_metrics(repo_id: str, db: Session = Depends(get_db)):
+    """Retorna las métricas del último escaneo completado para el repositorio."""
+    repo = db.query(Repo).filter_by(id=repo_id).first()
+    if not repo:
+        raise HTTPException(status_code=404, detail="Repositorio no encontrado")
+
+    last_run = (
+        db.query(AnalysisRun)
+        .filter_by(repo_id=repo_id, status="completed")
+        .order_by(AnalysisRun.started_at.desc())
+        .first()
+    )
+
+    if not last_run:
+        # Fallback a última corrida en cualquier estado
+        last_run = (
+            db.query(AnalysisRun)
+            .filter_by(repo_id=repo_id)
+            .order_by(AnalysisRun.started_at.desc())
+            .first()
+        )
+
+    if not last_run:
+        return {
+            "repo_id": repo_id,
+            "status": "no_analyses_yet",
+            "global_score": None,
+            "metrics": [],
+        }
+
+    metrics = db.query(Metric).filter_by(run_id=last_run.id).all()
+
+    return {
+        "repo_id": repo_id,
+        "run_id": last_run.id,
+        "commit_sha": last_run.commit_sha,
+        "global_score": last_run.global_score,
+        "analyzed_at": last_run.finished_at or last_run.started_at,
+        "metrics": [
+            {
+                "criterio": m.criterio,
+                "valor": m.valor,
+                "umbral": m.umbral_config,
+                "severidad": m.severidad,
+            }
+            for m in metrics
+        ],
+    }
+
+
+@router.get("/{repo_id}/metrics/history", summary="Historial temporal de métricas para tendencias")
+def get_metrics_history(repo_id: str, db: Session = Depends(get_db)):
+    """Retorna la serie temporal de scores globales para gráficos de tendencia."""
+    runs = (
+        db.query(AnalysisRun)
+        .filter_by(repo_id=repo_id, status="completed")
+        .order_by(AnalysisRun.started_at.asc())
+        .all()
+    )
+
+    history = []
+    for r in runs:
+        history.append({
+            "run_id": r.id,
+            "commit_sha": r.commit_sha or "HEAD",
+            "global_score": r.global_score,
+            "started_at": r.started_at,
+            "finished_at": r.finished_at,
+        })
+
+    return {
+        "repo_id": repo_id,
+        "total_runs": len(history),
+        "history": history,
+    }
+
+
+@router.get("/{repo_id}/findings", summary="Listado de hallazgos y violaciones de calidad")
+def get_findings(
+    repo_id: str,
+    severity: Optional[str] = Query(None, description="Filtrar por severidad: critical, high, warning, info"),
+    criterio: Optional[str] = Query(None, description="Filtrar por criterio: solid_principles, clean_code, etc."),
+    db: Session = Depends(get_db),
+):
+    """Retorna los hallazgos cualitativos y violaciones detectadas en el último análisis."""
+    last_run = (
+        db.query(AnalysisRun)
+        .filter_by(repo_id=repo_id)
+        .order_by(AnalysisRun.started_at.desc())
+        .first()
+    )
+
+    if not last_run:
+        return {"repo_id": repo_id, "total_findings": 0, "findings": []}
+
+    query = db.query(Finding).filter_by(run_id=last_run.id)
+    if severity:
+        query = query.filter_by(severidad=severity)
+    if criterio:
+        query = query.filter_by(criterio=criterio)
+
+    findings = query.all()
+
+    return {
+        "repo_id": repo_id,
+        "run_id": last_run.id,
+        "total_findings": len(findings),
+        "findings": [
+            {
+                "id": f.id,
+                "file_path": f.file_path,
+                "function_name": f.function_name,
+                "line_number": f.line_number,
+                "criterio": f.criterio,
+                "veredicto": f.veredicto,
+                "explicacion": f.explicacion,
+                "rag_source": f.rag_source,
+                "severidad": f.severidad,
+                "sugerencia": f.sugerencia,
+            }
+            for f in findings
+        ],
+    }
+
+
+@router.get("/{repo_id}/complexity", summary="Mapa de funciones complejas")
+def get_complexity_map(repo_id: str, db: Session = Depends(get_db)):
+    """Retorna las funciones con mayor complejidad ciclomática del repositorio."""
+    last_run = (
+        db.query(AnalysisRun)
+        .filter_by(repo_id=repo_id)
+        .order_by(AnalysisRun.started_at.desc())
+        .first()
+    )
+
+    if not last_run:
+        return {"repo_id": repo_id, "complex_functions": []}
+
+    findings = (
+        db.query(Finding)
+        .filter_by(run_id=last_run.id)
+        .filter(Finding.criterio.in_(["cyclomatic_complexity", "solid_principles"]))
+        .all()
+    )
+
+    return {
+        "repo_id": repo_id,
+        "run_id": last_run.id,
+        "complex_functions": [
+            {
+                "file": f.file_path,
+                "function": f.function_name,
+                "line": f.line_number,
+                "severity": f.severidad,
+                "explicacion": f.explicacion,
+                "sugerencia": f.sugerencia,
+            }
+            for f in findings
+        ],
+    }
+
+
+@router.get("/{repo_id}/report/pdf", summary="Descargar Informe Completo de Auditoría y Mejoras en PDF")
+def download_pdf_report(repo_id: str, db: Session = Depends(get_db)):
+    """Genera y descarga un informe ejecutivo completo en PDF con el diagnóstico de los 8 criterios, arquitectura y plan de mejoras."""
+    repo = db.query(Repo).filter_by(id=repo_id).first()
+    if not repo:
+        raise HTTPException(status_code=404, detail="Repositorio no encontrado")
+
+    last_run = (
+        db.query(AnalysisRun)
+        .filter_by(repo_id=repo_id)
+        .order_by(AnalysisRun.started_at.desc())
+        .first()
+    )
+
+    if not last_run:
+        raise HTTPException(status_code=400, detail="El repositorio no cuenta con análisis ejecutados aún.")
+
+    metrics = db.query(Metric).filter_by(run_id=last_run.id).all()
+    findings = db.query(Finding).filter_by(run_id=last_run.id).all()
+    arch = db.query(ArchitectureDiff).filter_by(run_id=last_run.id).first()
+    docs = db.query(GeneratedDoc).filter_by(repo_id=repo_id).all()
+
+    generator = PDFReportGenerator()
+    pdf_bytes = generator.generate(
+        repo_name=repo.name,
+        repo_url=repo.url,
+        branch=last_run.branch,
+        commit_sha=last_run.commit_sha or "HEAD",
+        global_score=last_run.global_score or 0.0,
+        metrics=[{"criterio": m.criterio, "valor": m.valor} for m in metrics],
+        findings=[
+            {
+                "file_path": f.file_path,
+                "function_name": f.function_name,
+                "line_number": f.line_number,
+                "criterio": f.criterio,
+                "severidad": f.severidad,
+                "explicacion": f.explicacion,
+                "rag_source": f.rag_source,
+                "sugerencia": f.sugerencia,
+            }
+            for f in findings
+        ],
+        architecture={
+            "resumen": arch.resumen if arch else "",
+            "has_circular_dependencies": len(arch.ciclos_detectados) > 0 if arch else False,
+            "ciclos_detectados": arch.ciclos_detectados if arch else [],
+        },
+        generated_docs=[{"titulo": d.titulo, "path": d.path, "tipo": d.tipo} for d in docs],
+    )
+
+    filename = f"CodeSentinel_Report_{repo.name}_{datetime.utcnow().strftime('%Y%m%d')}.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+        },
+    )
