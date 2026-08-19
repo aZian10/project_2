@@ -42,13 +42,16 @@ def persist_node(state: AnalysisState) -> Dict[str, Any]:
 
         # 2. Persistir Métricas de Criterios
         criterion_scores = eval_report.get("criterion_scores", {})
+        deps_data = state.get("dependencies", {})
         for crit_name, score_val in criterion_scores.items():
+            metric_details = deps_data if crit_name == "dependency_version_control" else None
             metric = Metric(
                 run_id=run_id,
                 criterio=crit_name,
                 valor=float(score_val),
                 umbral_config=70.0,
                 severidad="info" if score_val >= 60 else "warning",
+                detalles=metric_details,
             )
             db.add(metric)
 

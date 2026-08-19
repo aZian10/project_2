@@ -98,10 +98,59 @@ def llm_evaluator_node(state: AnalysisState) -> Dict[str, Any]:
                     "sugerencia": "Reemplazar condicionales anidados con Cláusulas de Guarda tempranas (Guard Clauses).",
                 })
 
-    # 3. Cálculo de Scores por Criterio (0 - 100)
+    # 3. Evaluar Control de Versiones de Dependencias y Compatibilidad
+    deps_info = state.get("dependencies", {})
+    deps_list = deps_info.get("dependencies", []) if deps_info else []
+    for dep in deps_list:
+        pkg_name = dep.get("package_name", "")
+        status = dep.get("status", "up_to_date")
+        cur_v = dep.get("current_version", "unspecified")
+        rec_v = dep.get("recommended_version", "")
+        reason = dep.get("reason", "")
+        src_f = dep.get("source_file", "manifest")
+
+        if status == "incompatible":
+            findings.append({
+                "file": src_f,
+                "function": None,
+                "line": 1,
+                "criterio": "dependency_version_control",
+                "veredicto": "violacion",
+                "explicacion": f"Incompatibilidad crítica en dependencia '{pkg_name}' (v{cur_v}): {reason}",
+                "fragmento_rag_citado": "dependency-version-control.md#incompatible",
+                "severidad": "critical",
+                "sugerencia": f"Actualizar a versión compatible '{rec_v}' ejecutando: {dep.get('upgrade_command', '')}",
+            })
+        elif status == "major_update":
+            findings.append({
+                "file": src_f,
+                "function": None,
+                "line": 1,
+                "criterio": "dependency_version_control",
+                "veredicto": "advertencia",
+                "explicacion": f"Dependencia '{pkg_name}' con salto mayor pendiente (v{cur_v} → v{rec_v}). {reason}",
+                "fragmento_rag_citado": "dependency-version-control.md#major",
+                "severidad": "high",
+                "sugerencia": f"Migrar a v{rec_v} validando breaking changes: {dep.get('upgrade_command', '')}",
+            })
+        elif status in ("minor_update", "patch_update"):
+            findings.append({
+                "file": src_f,
+                "function": None,
+                "line": 1,
+                "criterio": "dependency_version_control",
+                "veredicto": "sugerencia",
+                "explicacion": f"Actualización disponible para '{pkg_name}' (v{cur_v} → v{rec_v}). {reason}",
+                "fragmento_rag_citado": "dependency-version-control.md#patch",
+                "severidad": "info",
+                "sugerencia": f"Ejecutar: {dep.get('upgrade_command', '')}",
+            })
+
+    # 4. Cálculo de Scores por Criterio (0 - 100)
     avg_mi = static_metrics.get("average_maintainability_index", 75.0)
     avg_cc = static_metrics.get("average_cyclomatic_complexity", 2.0)
     dup_pct = static_metrics.get("duplication_percentage", 0.0)
+    score_deps = float(deps_info.get("score", 100.0)) if deps_info else 100.0
 
     # Penalizaciones
     crit_count = sum(1 for f in findings if f.get("severidad") == "critical")
@@ -124,6 +173,7 @@ def llm_evaluator_node(state: AnalysisState) -> Dict[str, Any]:
         "test_coverage": round(score_coverage, 1),
         "architecture": round(score_arch, 1),
         "clean_code": round(score_clean, 1),
+        "dependency_version_control": round(score_deps, 1),
     }
 
     # Score Global Ponderado

@@ -38,13 +38,14 @@ class Settings(BaseSettings):
 
     # Ponderaciones de los Criterios para el Score Global de Salud (Suma = 1.00)
     CRITERIA_WEIGHTS: Dict[str, float] = {
-        "maintainability_index": 0.20,
+        "maintainability_index": 0.15,
         "cyclomatic_complexity": 0.15,
         "solid_principles": 0.15,
         "code_duplication": 0.10,
         "test_coverage": 0.15,
         "architecture": 0.15,
-        "clean_code": 0.10,
+        "clean_code": 0.05,
+        "dependency_version_control": 0.10,
     }
 
     # Umbrales Críticos de Alerta

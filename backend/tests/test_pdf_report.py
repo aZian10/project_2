@@ -19,6 +19,7 @@ def test_pdf_generator_creates_valid_pdf():
             {"criterio": "cyclomatic_complexity", "valor": 85.0},
             {"criterio": "solid_principles", "valor": 65.0},
             {"criterio": "code_duplication", "valor": 90.0},
+            {"criterio": "dependency_version_control", "valor": 80.0},
         ],
         findings=[
             {
@@ -40,6 +41,25 @@ def test_pdf_generator_creates_valid_pdf():
         generated_docs=[
             {"titulo": "Resumen de Arquitectura: demo-orders", "path": "module-docs/demo-orders.md", "tipo": "summary"}
         ],
+        dependencies={
+            "score": 80.0,
+            "total_dependencies": 2,
+            "up_to_date_count": 1,
+            "outdated_count": 1,
+            "incompatible_count": 0,
+            "dependencies": [
+                {
+                    "package_name": "fastapi",
+                    "ecosystem": "python",
+                    "source_file": "requirements.txt",
+                    "current_version": "0.100.0",
+                    "recommended_version": "0.115.6",
+                    "status": "minor_update",
+                    "reason": "Actualización menor disponible",
+                    "upgrade_command": "pip install --upgrade fastapi==0.115.6",
+                }
+            ],
+        },
     )
 
     assert isinstance(pdf_bytes, bytes)

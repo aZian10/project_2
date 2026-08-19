@@ -16,6 +16,35 @@ export interface MetricItem {
   valor: number;
   umbral?: number;
   severidad: string;
+  detalles?: any;
+}
+
+export interface DependencyItem {
+  package_name: string;
+  ecosystem: string;
+  source_file: string;
+  current_version: string;
+  recommended_version: string;
+  status: 'up_to_date' | 'patch_update' | 'minor_update' | 'major_update' | 'incompatible';
+  is_compatible: boolean;
+  risk_level: 'low' | 'medium' | 'high' | 'critical';
+  reason: string;
+  upgrade_command: string;
+}
+
+export interface DependencyAuditResponse {
+  repo_id?: string;
+  run_id?: string;
+  score: number;
+  total_dependencies: number;
+  up_to_date_count: number;
+  outdated_count: number;
+  patch_updates_count?: number;
+  minor_updates_count?: number;
+  major_updates_count?: number;
+  incompatible_count: number;
+  ecosystems?: string[];
+  dependencies: DependencyItem[];
 }
 
 export interface FindingItem {
@@ -109,6 +138,12 @@ export const api = {
   async getArchitecture(repoId: string): Promise<ArchitectureData> {
     const res = await fetch(`${API_BASE}/repos/${repoId}/architecture`);
     if (!res.ok) throw new Error('Error al obtener arquitectura');
+    return res.json();
+  },
+
+  async getDependencies(repoId: string): Promise<DependencyAuditResponse> {
+    const res = await fetch(`${API_BASE}/repos/${repoId}/dependencies`);
+    if (!res.ok) throw new Error('Error al obtener dependencias');
     return res.json();
   },
 

@@ -12,7 +12,8 @@ import {
   MetricItem, 
   FindingItem, 
   ArchitectureData, 
-  KnowledgeDocument 
+  KnowledgeDocument,
+  DependencyAuditResponse
 } from './services/api';
 import { Navbar } from './components/Navbar';
 import { RepoSelector } from './components/RepoSelector';
@@ -23,6 +24,7 @@ import { FindingsPanel } from './components/FindingsPanel';
 import { ArchitectureView } from './components/ArchitectureView';
 import { KnowledgeDocsView } from './components/KnowledgeDocsView';
 import { ChatPanel } from './components/ChatPanel';
+import { DependenciesModal } from './components/DependenciesModal';
 
 type TabType = 'overview' | 'findings' | 'architecture' | 'knowledge' | 'chat';
 
@@ -43,6 +45,11 @@ export const App: React.FC = () => {
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
   const [currentProgressEvent, setCurrentProgressEvent] = useState<any>(null);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState<boolean>(false);
+
+  // Dependencies modal state
+  const [isDependenciesModalOpen, setIsDependenciesModalOpen] = useState<boolean>(false);
+  const [dependenciesData, setDependenciesData] = useState<DependencyAuditResponse | null>(null);
+  const [isLoadingDependencies, setIsLoadingDependencies] = useState<boolean>(false);
 
   // Active tab
   const [activeTab, setActiveTab] = useState<TabType>('overview');
@@ -140,6 +147,7 @@ export const App: React.FC = () => {
   };
 
   // 4. Descargar Informe PDF
+  // 4. Descargar Informe PDF
   const handleDownloadPdf = async () => {
     if (!selectedRepoId) return;
     const selectedRepo = repos.find((r) => r.id === selectedRepoId);
@@ -152,6 +160,21 @@ export const App: React.FC = () => {
       alert('Error al generar el informe PDF.');
     } finally {
       setIsDownloadingPdf(false);
+    }
+  };
+
+  // 5. Abrir Modal de Auditoría de Dependencias
+  const handleOpenDependenciesModal = async () => {
+    if (!selectedRepoId) return;
+    setIsDependenciesModalOpen(true);
+    setIsLoadingDependencies(true);
+    try {
+      const res = await api.getDependencies(selectedRepoId);
+      setDependenciesData(res);
+    } catch (e) {
+      console.error('Error loading dependencies', e);
+    } finally {
+      setIsLoadingDependencies(false);
     }
   };
 
@@ -223,7 +246,10 @@ export const App: React.FC = () => {
               onDownloadPdf={handleDownloadPdf}
               isDownloadingPdf={isDownloadingPdf}
             />
-            <MetricsDashboard metrics={metrics} />
+            <MetricsDashboard 
+              metrics={metrics} 
+              onOpenDependencies={handleOpenDependenciesModal} 
+            />
             <FindingsPanel findings={findings.slice(0, 4)} />
           </div>
         )}
@@ -236,6 +262,14 @@ export const App: React.FC = () => {
 
         {activeTab === 'chat' && <ChatPanel repoId={selectedRepoId} />}
       </main>
+
+      {/* Dependencies Audit Modal */}
+      <DependenciesModal
+        isOpen={isDependenciesModalOpen}
+        onClose={() => setIsDependenciesModalOpen(false)}
+        data={dependenciesData}
+        isLoading={isLoadingDependencies}
+      />
 
       {/* Footer */}
       <footer style={{ borderTop: '1px solid var(--border-color)', padding: '24px 0', textAlign: 'center', fontSize: '0.8rem', color: 'var(--text-muted)' }}>

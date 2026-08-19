@@ -7,12 +7,15 @@ import {
   CheckCircle, 
   Layers, 
   Sparkles, 
-  TrendingDown
+  TrendingDown,
+  Boxes,
+  ExternalLink
 } from 'lucide-react';
 import { MetricItem } from '../services/api';
 
 interface MetricsDashboardProps {
   metrics: MetricItem[];
+  onOpenDependencies?: () => void;
 }
 
 interface CriterionConfig {
@@ -29,7 +32,7 @@ const CRITERIA_CONFIGS: Record<string, CriterionConfig> = {
   maintainability_index: {
     id: 'maintainability_index',
     name: 'Índice de Mantenibilidad',
-    weight: '20%',
+    weight: '15%',
     description: 'Fórmula Halstead / McCabe / LOC. Mide facilidad de cambio.',
     icon: <Gauge size={18} color="var(--accent-indigo)" />,
     unit: '/ 100',
@@ -83,11 +86,20 @@ const CRITERIA_CONFIGS: Record<string, CriterionConfig> = {
   clean_code: {
     id: 'clean_code',
     name: 'Estándares Clean Code',
-    weight: '10%',
+    weight: '5%',
     description: 'Nomenclatura semántica, tamaño y control de efectos secundarios.',
     icon: <Sparkles size={18} color="#f43f5e" />,
     unit: 'salud',
     target: 'Sin advertencias',
+  },
+  dependency_version_control: {
+    id: 'dependency_version_control',
+    name: 'Control de Versiones y Dependencias',
+    weight: '10%',
+    description: 'Análisis SemVer, detección de obsolescencia, incompatibilidades y propuestas.',
+    icon: <Boxes size={18} color="#6366f1" />,
+    unit: 'salud',
+    target: '≥ 80%',
   },
   defect_density: {
     id: 'defect_density',
@@ -100,16 +112,36 @@ const CRITERIA_CONFIGS: Record<string, CriterionConfig> = {
   },
 };
 
-export const MetricsDashboard: React.FC<MetricsDashboardProps> = ({ metrics }) => {
+export const MetricsDashboard: React.FC<MetricsDashboardProps> = ({ metrics, onOpenDependencies }) => {
   const metricsMap = new Map(metrics.map((m) => [m.criterio, m.valor]));
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
         <div>
-          <h3 style={{ fontSize: '1.15rem', fontWeight: 700 }}>Desglose de los 8 Criterios de Calidad</h3>
-          <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>Métricas calculadas por AST, analizadores estáticos y evaluación cualitativa RAG</p>
+          <h3 style={{ fontSize: '1.15rem', fontWeight: 700 }}>Desglose de los Criterios de Calidad y Dependencias</h3>
+          <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>Métricas calculadas por AST, analizadores de dependencias, grafos y evaluación RAG</p>
         </div>
+
+        {onOpenDependencies && (
+          <button
+            onClick={onOpenDependencies}
+            className="btn btn-secondary"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              fontSize: '0.8rem',
+              padding: '8px 14px',
+              borderColor: 'rgba(99, 102, 241, 0.4)',
+              background: 'rgba(99, 102, 241, 0.1)',
+              color: '#c7d2fe',
+            }}
+          >
+            <Boxes size={16} />
+            Auditar Dependencias & Propuestas
+          </button>
+        )}
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
@@ -118,9 +150,21 @@ export const MetricsDashboard: React.FC<MetricsDashboardProps> = ({ metrics }) =
           const isHealthy = value >= 70;
           const isWarning = value >= 50 && value < 70;
           const statusColor = isHealthy ? 'var(--accent-emerald)' : isWarning ? 'var(--accent-amber)' : 'var(--accent-rose)';
+          const isDependencyCard = key === 'dependency_version_control';
 
           return (
-            <div key={key} className="glass-card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+            <div 
+              key={key} 
+              className="glass-card" 
+              style={{ 
+                padding: '20px', 
+                display: 'flex', 
+                flexDirection: 'column', 
+                justifyContent: 'space-between',
+                border: isDependencyCard ? '1px solid rgba(99, 102, 241, 0.35)' : undefined,
+                background: isDependencyCard ? 'linear-gradient(135deg, rgba(30, 27, 75, 0.4), rgba(17, 24, 39, 0.8))' : undefined,
+              }}
+            >
               <div>
                 {/* Card Header */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
@@ -142,6 +186,29 @@ export const MetricsDashboard: React.FC<MetricsDashboardProps> = ({ metrics }) =
                 <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '14px', lineHeight: 1.5 }}>
                   {config.description}
                 </p>
+
+                {isDependencyCard && onOpenDependencies && (
+                  <button
+                    onClick={onOpenDependencies}
+                    style={{
+                      background: 'rgba(99, 102, 241, 0.15)',
+                      border: '1px solid rgba(99, 102, 241, 0.3)',
+                      color: '#c7d2fe',
+                      padding: '5px 10px',
+                      borderRadius: '6px',
+                      fontSize: '0.74rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      marginBottom: '12px',
+                    }}
+                  >
+                    <span>Ver paquetes & propuestas</span>
+                    <ExternalLink size={12} />
+                  </button>
+                )}
               </div>
 
               {/* Progress & Target */}
@@ -168,3 +235,4 @@ export const MetricsDashboard: React.FC<MetricsDashboardProps> = ({ metrics }) =
     </div>
   );
 };
+

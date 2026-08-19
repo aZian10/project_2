@@ -25,6 +25,7 @@ def test_settings_loaded():
     assert settings.PROJECT_NAME == "CodeSentinel - AI Code Review & Live Docs"
     assert "maintainability_index" in settings.CRITERIA_WEIGHTS
     assert "cyclomatic_complexity" in settings.CRITERIA_WEIGHTS
+    assert "dependency_version_control" in settings.CRITERIA_WEIGHTS
     assert sum(settings.CRITERIA_WEIGHTS.values()) == pytest.approx(1.0, 0.01)
 
 
@@ -42,6 +43,7 @@ def test_knowledge_base_files_exist():
         "architecture-guidelines.md",
         "defect-density.md",
         "change-failure-rate.md",
+        "dependency-version-control.md",
     ]
 
     criteria_dir = kb_path / "criteria"

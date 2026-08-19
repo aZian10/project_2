@@ -56,9 +56,59 @@ def get_latest_metrics(repo_id: str, db: Session = Depends(get_db)):
                 "valor": m.valor,
                 "umbral": m.umbral_config,
                 "severidad": m.severidad,
+                "detalles": m.detalles,
             }
             for m in metrics
         ],
+    }
+
+
+@router.get("/{repo_id}/dependencies", summary="Auditoría y control de versiones de dependencias")
+def get_dependencies_audit(repo_id: str, db: Session = Depends(get_db)):
+    """Retorna el desglose de dependencias detectadas, versiones actuales, propuestas y estado de compatibilidad."""
+    repo = db.query(Repo).filter_by(id=repo_id).first()
+    if not repo:
+        raise HTTPException(status_code=404, detail="Repositorio no encontrado")
+
+    last_run = (
+        db.query(AnalysisRun)
+        .filter_by(repo_id=repo_id)
+        .order_by(AnalysisRun.started_at.desc())
+        .first()
+    )
+
+    if not last_run:
+        return {
+            "repo_id": repo_id,
+            "total_dependencies": 0,
+            "score": 100.0,
+            "up_to_date_count": 0,
+            "outdated_count": 0,
+            "incompatible_count": 0,
+            "dependencies": [],
+        }
+
+    dep_metric = (
+        db.query(Metric)
+        .filter_by(run_id=last_run.id, criterio="dependency_version_control")
+        .first()
+    )
+
+    if dep_metric and dep_metric.detalles:
+        details = dict(dep_metric.detalles)
+        details["repo_id"] = repo_id
+        details["run_id"] = last_run.id
+        return details
+
+    return {
+        "repo_id": repo_id,
+        "run_id": last_run.id,
+        "score": dep_metric.valor if dep_metric else 100.0,
+        "total_dependencies": 0,
+        "up_to_date_count": 0,
+        "outdated_count": 0,
+        "incompatible_count": 0,
+        "dependencies": [],
     }
 
 
@@ -195,6 +245,7 @@ def download_pdf_report(repo_id: str, db: Session = Depends(get_db)):
     findings = db.query(Finding).filter_by(run_id=last_run.id).all()
     arch = db.query(ArchitectureDiff).filter_by(run_id=last_run.id).first()
     docs = db.query(GeneratedDoc).filter_by(repo_id=repo_id).all()
+    dep_metric = next((m for m in metrics if m.criterio == "dependency_version_control"), None)
 
     generator = PDFReportGenerator()
     pdf_bytes = generator.generate(
@@ -223,6 +274,7 @@ def download_pdf_report(repo_id: str, db: Session = Depends(get_db)):
             "ciclos_detectados": arch.ciclos_detectados if arch else [],
         },
         generated_docs=[{"titulo": d.titulo, "path": d.path, "tipo": d.tipo} for d in docs],
+        dependencies=dep_metric.detalles if dep_metric else None,
     )
 
     filename = f"CodeSentinel_Report_{repo.name}_{datetime.utcnow().strftime('%Y%m%d')}.pdf"

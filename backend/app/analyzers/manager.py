@@ -6,6 +6,7 @@ from app.analyzers.language_detector import LanguageDetector, EXTENSION_TO_LANGU
 from app.analyzers.ast_parser import UniversalASTParser
 from app.analyzers.duplication_detector import DuplicationDetector
 from app.analyzers.dependency_graph import DependencyGraphAnalyzer
+from app.analyzers.dependency_version_analyzer import DependencyVersionAnalyzer
 from app.schemas.state import FileNode, FunctionMetadata
 
 
@@ -17,6 +18,7 @@ class AnalyzerManager:
         self.ast_parser = UniversalASTParser()
         self.duplication_detector = DuplicationDetector()
         self.dependency_analyzer = DependencyGraphAnalyzer()
+        self.dependency_version_analyzer = DependencyVersionAnalyzer()
 
     def analyze_repository(self, repo_path: str | Path) -> Dict[str, Any]:
         """
@@ -94,13 +96,18 @@ class AnalyzerManager:
         # 4. Grafo de Dependencias y Ciclos
         architecture_result = self.dependency_analyzer.build_graph(file_nodes, base_path)
 
-        # 5. Cálculo Preliminar de Score Estático (0 a 100)
-        # Basado en MI (50%), CC (30%) y Duplicación (20%)
+        # 5. Control de Versiones de Dependencias y Compatibilidad
+        dependencies_result = self.dependency_version_analyzer.analyze_dependencies(base_path)
+
+        # 6. Cálculo Preliminar de Score Estático (0 a 100)
+        # Basado en MI (35%), CC (25%), Duplicación (20%) y Salud de Dependencias (20%)
         score_mi = avg_mi
         score_cc = max(0.0, 100.0 - (max(0.0, avg_cc - 5.0) * 10.0))
         score_dup = max(0.0, 100.0 - (duplication_result["duplication_percentage"] * 10.0))
+        score_deps = dependencies_result.get("score", 100.0)
+
         preliminary_static_score = round(
-            (0.40 * score_mi) + (0.35 * score_cc) + (0.25 * score_dup),
+            (0.35 * score_mi) + (0.25 * score_cc) + (0.20 * score_dup) + (0.20 * score_deps),
             1
         )
 
@@ -120,10 +127,15 @@ class AnalyzerManager:
                 "circular_dependencies_count": len(architecture_result["circular_dependencies"]),
                 "layer_violations_count": len(architecture_result["layer_violations"]),
                 "complex_functions_count": len(complex_functions),
+                "dependency_score": dependencies_result.get("score", 100.0),
+                "total_dependencies": dependencies_result.get("total_dependencies", 0),
+                "outdated_dependencies_count": dependencies_result.get("outdated_count", 0),
+                "incompatible_dependencies_count": dependencies_result.get("incompatible_count", 0),
                 "preliminary_static_score": min(100.0, max(0.0, preliminary_static_score)),
             },
             "duplication": duplication_result,
             "architecture": architecture_result,
+            "dependencies": dependencies_result,
             "complex_functions": sorted(
                 complex_functions,
                 key=lambda f: f["cyclomatic_complexity"],

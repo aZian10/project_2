@@ -81,6 +81,7 @@ class AnalysisState(TypedDict):
     complexity_findings: List[Dict[str, Any]]
     solid_violations: List[Dict[str, Any]]
     architecture_diff: Optional[Dict[str, Any]]
+    dependencies: Optional[Dict[str, Any]]
     rag_context: List[Dict[str, Any]]  # Chunks recuperados
     evaluation_report: Dict[str, Any]  # Resumen y score global
     generated_docs: List[Dict[str, Any]]  # ADRs y docs generados

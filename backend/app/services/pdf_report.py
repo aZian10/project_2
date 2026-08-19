@@ -1,6 +1,6 @@
 import io
 from datetime import datetime
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 
 from reportlab.lib.pagesizes import letter
 from reportlab.lib import colors
@@ -23,6 +23,7 @@ CRITERIA_LABELS = {
     "test_coverage": "Cobertura de Pruebas",
     "architecture": "Directrices de Arquitectura",
     "clean_code": "Estándares Clean Code",
+    "dependency_version_control": "Control de Versiones y Dependencias",
     "defect_density": "Métricas DORA / Proceso",
 }
 
@@ -41,6 +42,7 @@ class PDFReportGenerator:
         findings: List[Dict[str, Any]],
         architecture: Dict[str, Any],
         generated_docs: List[Dict[str, Any]],
+        dependencies: Optional[Dict[str, Any]] = None,
     ) -> bytes:
         buffer = io.BytesIO()
         doc = SimpleDocTemplate(
@@ -278,10 +280,81 @@ class PDFReportGenerator:
                 ]))
                 elements.append(KeepTogether([f_table, Spacer(1, 6)]))
 
-        # 7. DOCUMENTACIÓN ADR GENERADA
+        # 7. AUDITORÍA DE DEPENDENCIAS Y PLAN DE ACTUALIZACIONES
+        if dependencies and dependencies.get("dependencies"):
+            elements.append(Spacer(1, 10))
+            elements.append(Paragraph("4. Auditoría de Dependencias y Plan de Actualizaciones", heading_h1))
+            
+            tot_d = dependencies.get("total_dependencies", 0)
+            up_d = dependencies.get("up_to_date_count", 0)
+            out_d = dependencies.get("outdated_count", 0)
+            incomp_d = dependencies.get("incompatible_count", 0)
+            d_score = dependencies.get("score", 100.0)
+
+            dep_summary_text = (
+                f"<b>Resumen de Ecosistema:</b> Total dependencias analizadas: <b>{tot_d}</b> | "
+                f"<font color='#10b981'><b>Al día: {up_d}</b></font> | "
+                f"<font color='#f59e0b'><b>Desactualizadas: {out_d}</b></font> | "
+                f"<font color='#f43f5e'><b>Incompatibles / Críticas: {incomp_d}</b></font> "
+                f"(Índice de Salud: <b>{d_score:.1f}/100</b>)"
+            )
+            dep_sum_table = Table([[Paragraph(dep_summary_text, body_style)]], colWidths=[540])
+            dep_sum_table.setStyle(TableStyle([
+                ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#f8fafc")),
+                ("BOX", (0, 0), (-1, -1), 1, colors.HexColor("#cbd5e1")),
+                ("PADDING", (0, 0), (-1, -1), 6),
+            ]))
+            elements.append(dep_sum_table)
+            elements.append(Spacer(1, 8))
+
+            dep_rows = [
+                [
+                    Paragraph("<b>Paquete / Origen</b>", bold_body),
+                    Paragraph("<b>Versión Actual</b>", bold_body),
+                    Paragraph("<b>Versión Propuesta</b>", bold_body),
+                    Paragraph("<b>Estado</b>", bold_body),
+                    Paragraph("<b>Comando de Actualización Sugerido</b>", bold_body),
+                ]
+            ]
+
+            for d_item in dependencies.get("dependencies", [])[:20]:
+                st = d_item.get("status", "up_to_date")
+                if st == "incompatible":
+                    st_label = "<font color='#f43f5e'><b>Incompatible</b></font>"
+                elif st == "major_update":
+                    st_label = "<font color='#e11d48'><b>Major Update</b></font>"
+                elif st == "minor_update":
+                    st_label = "<font color='#d97706'><b>Minor Update</b></font>"
+                elif st == "patch_update":
+                    st_label = "<font color='#0284c7'><b>Patch</b></font>"
+                else:
+                    st_label = "<font color='#10b981'><b>Al día</b></font>"
+
+                src_name = f"{d_item.get('package_name', '')}<br/><font size='6.5' color='#64748b'>({d_item.get('source_file', 'manifiesto')})</font>"
+                cmd_txt = d_item.get("upgrade_command") or "—"
+
+                dep_rows.append([
+                    Paragraph(src_name, body_style),
+                    Paragraph(f"<code>{d_item.get('current_version', 'N/A')}</code>", body_style),
+                    Paragraph(f"<code>{d_item.get('recommended_version', 'N/A')}</code>", bold_body),
+                    Paragraph(st_label, body_style),
+                    Paragraph(f"<code>{cmd_txt}</code>", code_style),
+                ])
+
+            dep_table = Table(dep_rows, colWidths=[130, 85, 95, 80, 150])
+            dep_table.setStyle(TableStyle([
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#f1f5f9")),
+                ("BOX", (0, 0), (-1, -1), 1, colors.HexColor("#cbd5e1")),
+                ("INNERGRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#e2e8f0")),
+                ("PADDING", (0, 0), (-1, -1), 4),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ]))
+            elements.append(KeepTogether([dep_table]))
+
+        # 8. DOCUMENTACIÓN ADR GENERADA
         if generated_docs:
             elements.append(Spacer(1, 10))
-            elements.append(Paragraph("4. Architecture Decision Records (ADRs) Autogenerados", heading_h1))
+            elements.append(Paragraph("5. Architecture Decision Records (ADRs) Autogenerados", heading_h1))
             for doc_item in generated_docs:
                 elements.append(Paragraph(f"• <b>{doc_item.get('titulo', 'ADR')}</b> (Ruta: <code>{doc_item.get('path', '')}</code>)", body_style))
 

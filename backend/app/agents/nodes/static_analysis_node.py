@@ -24,6 +24,7 @@ def static_analysis_node(state: AnalysisState) -> Dict[str, Any]:
             "static_metrics": results.get("summary_metrics", {}),
             "complexity_findings": results.get("complex_functions", []),
             "architecture_diff": results.get("architecture", {}),
+            "dependencies": results.get("dependencies", {}),
             "current_step": "static_analysis_completed",
         }
     except Exception as e:

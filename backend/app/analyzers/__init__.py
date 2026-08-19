@@ -3,6 +3,7 @@ from app.analyzers.repo_cloner import RepoCloner
 from app.analyzers.ast_parser import UniversalASTParser, calculate_maintainability_index
 from app.analyzers.duplication_detector import DuplicationDetector
 from app.analyzers.dependency_graph import DependencyGraphAnalyzer
+from app.analyzers.dependency_version_analyzer import DependencyVersionAnalyzer
 from app.analyzers.manager import AnalyzerManager
 
 __all__ = [
@@ -12,5 +13,7 @@ __all__ = [
     "calculate_maintainability_index",
     "DuplicationDetector",
     "DependencyGraphAnalyzer",
+    "DependencyVersionAnalyzer",
     "AnalyzerManager",
 ]
+
