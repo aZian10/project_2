@@ -24,9 +24,9 @@ export const KnowledgeDocsView: React.FC<KnowledgeDocsViewProps> = ({ documents 
   const activeDoc = documents[selectedIndex] || documents[0];
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '300px 1fr', gap: '20px' }}>
+    <div className="knowledge-docs-layout">
       {/* Sidebar Doc List */}
-      <div className="glass-card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '8px', height: 'fit-content' }}>
+      <div className="glass-card knowledge-docs-sidebar" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '8px', height: 'fit-content' }}>
         <h4 style={{ fontSize: '0.9rem', fontWeight: 700, paddingBottom: '8px', borderBottom: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', gap: '6px' }}>
           <Sparkles size={16} color="var(--accent-indigo)" />
           Documentos Vivos ({documents.length})

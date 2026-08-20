@@ -97,6 +97,15 @@ export const api = {
     return res.json();
   },
 
+  async deleteRepo(repoId: string): Promise<{ success: boolean; message: string; repo_id: string }> {
+    const res = await fetch(`${API_BASE}/repos/${repoId}`, {
+      method: 'DELETE',
+    });
+    if (!res.ok) throw new Error('Error al eliminar el repositorio');
+    return res.json();
+  },
+
+
   async triggerAnalysis(repoUrl: string, branch: string = 'main') {
     const res = await fetch(`${API_BASE}/repos/analyze`, {
       method: 'POST',

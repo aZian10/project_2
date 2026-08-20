@@ -178,17 +178,44 @@ export const App: React.FC = () => {
     }
   };
 
+  // 6. Eliminar Repositorio Individualmente
+  const handleDeleteRepo = async (repoId: string) => {
+    try {
+      await api.deleteRepo(repoId);
+      const updatedRepos = await api.getRepos();
+      setRepos(updatedRepos);
+
+      if (selectedRepoId === repoId) {
+        if (updatedRepos.length > 0) {
+          setSelectedRepoId(updatedRepos[0].id);
+        } else {
+          setSelectedRepoId(null);
+          setGlobalScore(null);
+          setLastAnalyzedAt(undefined);
+          setMetrics([]);
+          setFindings([]);
+          setArchitecture(null);
+          setKnowledgeDocs([]);
+        }
+      }
+    } catch (e) {
+      console.error('Error al eliminar repositorio', e);
+      throw e;
+    }
+  };
+
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', width: '100%', maxWidth: '100vw', overflowX: 'hidden' }}>
       <Navbar systemStatus={systemStatus} totalRepos={repos.length} />
 
-      <main className="container" style={{ padding: '32px 24px', flex: 1 }}>
+      <main className="container main-content">
         {/* Repo Input Header */}
         <RepoSelector
           repos={repos}
           selectedRepoId={selectedRepoId}
           onSelectRepo={(id) => setSelectedRepoId(id)}
           onTriggerAnalysis={handleTriggerAnalysis}
+          onDeleteRepo={handleDeleteRepo}
           isAnalyzing={isAnalyzing}
         />
 

@@ -73,3 +73,15 @@ def test_repos_crud_and_endpoints():
     chat_data = chat_response.json()
     assert "response" in chat_data
     assert len(chat_data["cited_sources"]) >= 1
+
+    # 10. Eliminar Repositorio individualmente
+    delete_response = client.delete(f"/api/v1/repos/{repo_id}")
+    assert delete_response.status_code == 200
+    del_data = delete_response.json()
+    assert del_data["success"] is True
+    assert del_data["repo_id"] == repo_id
+
+    # 11. Verificar que ya no existe (404)
+    get_deleted = client.get(f"/api/v1/repos/{repo_id}")
+    assert get_deleted.status_code == 404
+

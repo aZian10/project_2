@@ -30,32 +30,32 @@ export const FindingsPanel: React.FC<FindingsPanelProps> = ({ findings }) => {
         </div>
 
         {/* Severity Filter Pills */}
-        <div style={{ display: 'flex', gap: '8px' }}>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', overflowX: 'auto', paddingBottom: '4px' }}>
           <button
             onClick={() => setSelectedSeverity('ALL')}
             className={`btn-secondary ${selectedSeverity === 'ALL' ? 'tab-button active' : ''}`}
-            style={{ padding: '6px 12px', fontSize: '0.8rem' }}
+            style={{ padding: '6px 12px', fontSize: '0.8rem', flexShrink: 0 }}
           >
             Todos ({findings.length})
           </button>
           <button
             onClick={() => setSelectedSeverity('CRITICAL')}
             className={`btn-secondary ${selectedSeverity === 'CRITICAL' ? 'tab-button active' : ''}`}
-            style={{ padding: '6px 12px', fontSize: '0.8rem', color: criticalCount > 0 ? 'var(--accent-rose)' : 'inherit' }}
+            style={{ padding: '6px 12px', fontSize: '0.8rem', color: criticalCount > 0 ? 'var(--accent-rose)' : 'inherit', flexShrink: 0 }}
           >
             Críticos ({criticalCount})
           </button>
           <button
             onClick={() => setSelectedSeverity('HIGH')}
             className={`btn-secondary ${selectedSeverity === 'HIGH' ? 'tab-button active' : ''}`}
-            style={{ padding: '6px 12px', fontSize: '0.8rem', color: highCount > 0 ? '#fb7185' : 'inherit' }}
+            style={{ padding: '6px 12px', fontSize: '0.8rem', color: highCount > 0 ? '#fb7185' : 'inherit', flexShrink: 0 }}
           >
             Altos ({highCount})
           </button>
           <button
             onClick={() => setSelectedSeverity('WARNING')}
             className={`btn-secondary ${selectedSeverity === 'WARNING' ? 'tab-button active' : ''}`}
-            style={{ padding: '6px 12px', fontSize: '0.8rem', color: warnCount > 0 ? 'var(--accent-amber)' : 'inherit' }}
+            style={{ padding: '6px 12px', fontSize: '0.8rem', color: warnCount > 0 ? 'var(--accent-amber)' : 'inherit', flexShrink: 0 }}
           >
             Advertencias ({warnCount})
           </button>
@@ -73,7 +73,7 @@ export const FindingsPanel: React.FC<FindingsPanelProps> = ({ findings }) => {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           {filteredFindings.map((f, idx) => (
             <div key={f.id || idx} className="glass-card" style={{ padding: '20px' }}>
-              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px', marginBottom: '10px' }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px', marginBottom: '10px', flexWrap: 'wrap' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                   <span className={`badge badge-${f.severidad}`}>
                     {f.severidad}
@@ -81,8 +81,8 @@ export const FindingsPanel: React.FC<FindingsPanelProps> = ({ findings }) => {
                   <span className="badge badge-info">
                     {f.criterio.replace('_', ' ')}
                   </span>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem', color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}>
-                    <FileCode2 size={16} color="var(--accent-indigo)" />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem', color: 'var(--text-primary)', fontFamily: 'var(--font-mono)', wordBreak: 'break-all' }}>
+                    <FileCode2 size={16} color="var(--accent-indigo)" style={{ flexShrink: 0 }} />
                     <strong>{f.file_path}</strong>
                     {f.line_number && <span style={{ color: 'var(--text-muted)' }}>:L{f.line_number}</span>}
                     {f.function_name && <span style={{ color: 'var(--accent-cyan)' }}>({f.function_name})</span>}
@@ -90,7 +90,7 @@ export const FindingsPanel: React.FC<FindingsPanelProps> = ({ findings }) => {
                 </div>
 
                 {f.rag_source && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.75rem', color: 'var(--accent-indigo)', background: 'rgba(99, 102, 241, 0.1)', padding: '4px 10px', borderRadius: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.75rem', color: 'var(--accent-indigo)', background: 'rgba(99, 102, 241, 0.1)', padding: '4px 10px', borderRadius: '8px', flexShrink: 0 }}>
                     <BookOpen size={12} />
                     <span>Fuente: {f.rag_source}</span>
                   </div>

@@ -61,3 +61,22 @@ def get_repo(repo_id: str, db: Session = Depends(get_db)):
     if not repo:
         raise HTTPException(status_code=404, detail="Repositorio no encontrado")
     return repo
+
+
+@router.delete("/{repo_id}", summary="Eliminar un repositorio y todos sus análisis asociados")
+def delete_repo(repo_id: str, db: Session = Depends(get_db)):
+    """Elimina permanentemente un repositorio y todos sus datos en cascada (runs, métricas, hallazgos, docs)."""
+    repo = db.query(Repo).filter_by(id=repo_id).first()
+    if not repo:
+        raise HTTPException(status_code=404, detail="Repositorio no encontrado")
+
+    repo_name = repo.name
+    db.delete(repo)
+    db.commit()
+
+    return {
+        "success": True,
+        "message": f"Repositorio '{repo_name}' eliminado correctamente junto con todos sus análisis.",
+        "repo_id": repo_id,
+    }
+

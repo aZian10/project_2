@@ -146,6 +146,7 @@ export const DependenciesModal: React.FC<DependenciesModalProps> = ({
 
   return (
     <div 
+      className="modal-dialog-container"
       style={{
         position: 'fixed',
         top: 0,
@@ -192,7 +193,8 @@ export const DependenciesModal: React.FC<DependenciesModalProps> = ({
               padding: '10px',
               borderRadius: '12px',
               border: '1px solid rgba(99, 102, 241, 0.3)',
-              display: 'flex'
+              display: 'flex',
+              flexShrink: 0,
             }}>
               <Boxes size={22} color="var(--accent-indigo)" />
             </div>
@@ -223,7 +225,7 @@ export const DependenciesModal: React.FC<DependenciesModalProps> = ({
         </div>
 
         {/* Top Summary Bar */}
-        <div style={{
+        <div className="modal-summary-grid" style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
           gap: '12px',

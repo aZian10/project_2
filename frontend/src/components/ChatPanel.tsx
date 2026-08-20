@@ -68,9 +68,9 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ repoId }) => {
   };
 
   return (
-    <div className="glass-card" style={{ padding: '24px', display: 'flex', flexDirection: 'column', height: '600px' }}>
+    <div className="glass-card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', height: '600px', maxHeight: '80vh', width: '100%' }}>
       {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '16px', borderBottom: '1px solid var(--border-color)', marginBottom: '16px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '14px', borderBottom: '1px solid var(--border-color)', marginBottom: '14px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <div style={{ background: 'linear-gradient(135deg, var(--accent-indigo), var(--accent-violet))', padding: '8px', borderRadius: '10px', display: 'flex' }}>
             <Bot size={20} color="#ffffff" />
@@ -83,7 +83,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ repoId }) => {
       </div>
 
       {/* Suggested Quick Questions */}
-      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '16px' }}>
+      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '14px' }}>
         {quickQuestions.map((q, idx) => (
           <button
             key={idx}
@@ -93,8 +93,8 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ repoId }) => {
               background: 'rgba(255, 255, 255, 0.04)',
               border: '1px solid var(--border-color)',
               borderRadius: '9999px',
-              padding: '6px 14px',
-              fontSize: '0.76rem',
+              padding: '6px 12px',
+              fontSize: '0.74rem',
               color: 'var(--text-secondary)',
               cursor: 'pointer',
               display: 'flex',
@@ -103,13 +103,13 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ repoId }) => {
             }}
           >
             <Sparkles size={12} color="var(--accent-indigo)" />
-            {q}
+            <span>{q}</span>
           </button>
         ))}
       </div>
 
       {/* Messages Scroll Area */}
-      <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '14px', paddingRight: '8px' }}>
+      <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '14px', paddingRight: '4px' }}>
         {messages.map((m, idx) => {
           const isBot = m.role === 'assistant';
           return (
@@ -117,13 +117,13 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ repoId }) => {
               key={idx}
               style={{
                 display: 'flex',
-                gap: '12px',
+                gap: '10px',
                 alignSelf: isBot ? 'flex-start' : 'flex-end',
-                maxWidth: '85%',
+                maxWidth: '92%',
               }}
             >
               {isBot && (
-                <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(99, 102, 241, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <div style={{ width: '30px', height: '30px', borderRadius: '8px', background: 'rgba(99, 102, 241, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                   <Bot size={16} color="var(--accent-indigo)" />
                 </div>
               )}
@@ -133,13 +133,15 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ repoId }) => {
                   background: isBot ? 'rgba(255, 255, 255, 0.05)' : 'linear-gradient(135deg, var(--accent-indigo), var(--accent-violet))',
                   border: isBot ? '1px solid var(--border-color)' : 'none',
                   borderRadius: '14px',
-                  padding: '14px 18px',
-                  fontSize: '0.88rem',
+                  padding: '12px 16px',
+                  fontSize: '0.86rem',
                   lineHeight: 1.6,
                   color: '#ffffff',
+                  wordBreak: 'break-word',
+                  overflowWrap: 'break-word',
                 }}
               >
-                <div style={{ whiteSpace: 'pre-wrap' }}>{m.content}</div>
+                <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{m.content}</div>
 
                 {m.cited_sources && m.cited_sources.length > 0 && (
                   <div style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px solid rgba(255, 255, 255, 0.1)', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>

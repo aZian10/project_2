@@ -144,7 +144,7 @@ export const MetricsDashboard: React.FC<MetricsDashboardProps> = ({ metrics, onO
         )}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
+      <div className="metrics-grid">
         {Object.entries(CRITERIA_CONFIGS).map(([key, config]) => {
           const value = metricsMap.get(key) ?? 75.0;
           const isHealthy = value >= 70;
