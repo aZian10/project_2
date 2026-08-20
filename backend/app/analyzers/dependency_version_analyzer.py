@@ -29,7 +29,9 @@ POPULAR_PACKAGES_CATALOG: Dict[str, Dict[str, Any]] = {
     "pydantic-settings": {
         "recommended": "2.7.0",
         "min_compatible": "2.0.0",
-        "incompatibilities": [],
+        "incompatibilities": [
+            {"condition": "<2.0.0", "reason": "Requiere Pydantic v2 para soporte de BaseSettings"}
+        ],
         "upgrade_command": "pip install --upgrade pydantic-settings=={version}",
         "ecosystem": "python"
     },
@@ -45,8 +47,31 @@ POPULAR_PACKAGES_CATALOG: Dict[str, Dict[str, Any]] = {
     "langgraph": {
         "recommended": "0.2.60",
         "min_compatible": "0.2.0",
-        "incompatibilities": [],
+        "incompatibilities": [
+            {"condition": "<0.1.0", "reason": "Versiones antiguas de LangGraph tienen API incompatible con StateGraph moderno"}
+        ],
         "upgrade_command": "pip install --upgrade langgraph=={version}",
+        "ecosystem": "python"
+    },
+    "langchain-core": {
+        "recommended": "0.3.29",
+        "min_compatible": "0.2.0",
+        "incompatibilities": [],
+        "upgrade_command": "pip install --upgrade langchain-core=={version}",
+        "ecosystem": "python"
+    },
+    "langchain-community": {
+        "recommended": "0.3.14",
+        "min_compatible": "0.2.0",
+        "incompatibilities": [],
+        "upgrade_command": "pip install --upgrade langchain-community=={version}",
+        "ecosystem": "python"
+    },
+    "langchain-openai": {
+        "recommended": "0.2.14",
+        "min_compatible": "0.1.0",
+        "incompatibilities": [],
+        "upgrade_command": "pip install --upgrade langchain-openai=={version}",
         "ecosystem": "python"
     },
     "reportlab": {
@@ -67,11 +92,25 @@ POPULAR_PACKAGES_CATALOG: Dict[str, Dict[str, Any]] = {
         "upgrade_command": "pip install --upgrade sqlalchemy=={version}",
         "ecosystem": "python"
     },
+    "alembic": {
+        "recommended": "1.14.0",
+        "min_compatible": "1.10.0",
+        "incompatibilities": [],
+        "upgrade_command": "pip install --upgrade alembic=={version}",
+        "ecosystem": "python"
+    },
     "pytest": {
         "recommended": "8.3.4",
         "min_compatible": "8.0.0",
         "incompatibilities": [],
         "upgrade_command": "pip install --upgrade pytest=={version}",
+        "ecosystem": "python"
+    },
+    "pytest-asyncio": {
+        "recommended": "0.25.0",
+        "min_compatible": "0.23.0",
+        "incompatibilities": [],
+        "upgrade_command": "pip install --upgrade pytest-asyncio=={version}",
         "ecosystem": "python"
     },
     "uvicorn": {
@@ -95,6 +134,95 @@ POPULAR_PACKAGES_CATALOG: Dict[str, Dict[str, Any]] = {
         "min_compatible": "0.27.0",
         "incompatibilities": [],
         "upgrade_command": "pip install --upgrade httpx=={version}",
+        "ecosystem": "python"
+    },
+    "python-dotenv": {
+        "recommended": "1.0.1",
+        "min_compatible": "1.0.0",
+        "incompatibilities": [],
+        "upgrade_command": "pip install --upgrade python-dotenv=={version}",
+        "ecosystem": "python"
+    },
+    "python-multipart": {
+        "recommended": "0.0.20",
+        "min_compatible": "0.0.9",
+        "incompatibilities": [
+            {"condition": "<0.0.7", "reason": "Vulnerabilidad DoS por consumo excesivo de memoria en multipart/form-data (CVE-2024-24762)"}
+        ],
+        "upgrade_command": "pip install --upgrade python-multipart=={version}",
+        "ecosystem": "python"
+    },
+    "aiosqlite": {
+        "recommended": "0.20.0",
+        "min_compatible": "0.19.0",
+        "incompatibilities": [],
+        "upgrade_command": "pip install --upgrade aiosqlite=={version}",
+        "ecosystem": "python"
+    },
+    "psycopg2-binary": {
+        "recommended": "2.9.10",
+        "min_compatible": "2.9.0",
+        "incompatibilities": [],
+        "upgrade_command": "pip install --upgrade psycopg2-binary=={version}",
+        "ecosystem": "python"
+    },
+    "celery": {
+        "recommended": "5.4.0",
+        "min_compatible": "5.2.0",
+        "incompatibilities": [],
+        "upgrade_command": "pip install --upgrade celery=={version}",
+        "ecosystem": "python"
+    },
+    "redis": {
+        "recommended": "5.2.1",
+        "min_compatible": "5.0.0",
+        "incompatibilities": [],
+        "upgrade_command": "pip install --upgrade redis=={version}",
+        "ecosystem": "python"
+    },
+    "pyyaml": {
+        "recommended": "6.0.2",
+        "min_compatible": "6.0.0",
+        "incompatibilities": [
+            {"condition": "<5.4", "reason": "Vulnerabilidad crítica de ejecución remota de código en yaml.load() (CVE-2020-14343)"}
+        ],
+        "upgrade_command": "pip install --upgrade pyyaml=={version}",
+        "ecosystem": "python"
+    },
+    "flask": {
+        "recommended": "3.1.0",
+        "min_compatible": "3.0.0",
+        "incompatibilities": [
+            {"condition": "<2.3.0", "reason": "Flask 2.x tiene dependencias deprecadas de Werkzeug"}
+        ],
+        "upgrade_command": "pip install --upgrade flask=={version}",
+        "ecosystem": "python"
+    },
+    "django": {
+        "recommended": "5.1.4",
+        "min_compatible": "4.2.0",
+        "incompatibilities": [
+            {"condition": "<4.2.0", "reason": "Versión en Fin de Vida (EOL) sin parches de seguridad activos"}
+        ],
+        "upgrade_command": "pip install --upgrade django=={version}",
+        "ecosystem": "python"
+    },
+    "cryptography": {
+        "recommended": "44.0.0",
+        "min_compatible": "41.0.0",
+        "incompatibilities": [
+            {"condition": "<41.0.0", "reason": "Vulnerabilidades de desbordamiento de buffer en OpenSSL empotrado"}
+        ],
+        "upgrade_command": "pip install --upgrade cryptography=={version}",
+        "ecosystem": "python"
+    },
+    "urllib3": {
+        "recommended": "2.3.0",
+        "min_compatible": "2.0.0",
+        "incompatibilities": [
+            {"condition": "<1.26.18", "reason": "Múltiples vulnerabilidades de fuga de cookies y cabeceras"}
+        ],
+        "upgrade_command": "pip install --upgrade urllib3=={version}",
         "ecosystem": "python"
     },
 
@@ -168,6 +296,161 @@ POPULAR_PACKAGES_CATALOG: Dict[str, Dict[str, Any]] = {
         ],
         "upgrade_command": "npm install lodash@^{version}",
         "ecosystem": "npm"
+    },
+    "next": {
+        "recommended": "15.1.3",
+        "min_compatible": "14.0.0",
+        "incompatibilities": [
+            {"condition": "<13.4.0", "reason": "Falta de soporte para App Router estable y React Server Components"}
+        ],
+        "upgrade_command": "npm install next@^{version}",
+        "ecosystem": "npm"
+    },
+    "tailwindcss": {
+        "recommended": "3.4.17",
+        "min_compatible": "3.3.0",
+        "incompatibilities": [],
+        "upgrade_command": "npm install -D tailwindcss@^{version}",
+        "ecosystem": "npm"
+    },
+    "clsx": {
+        "recommended": "2.1.1",
+        "min_compatible": "2.0.0",
+        "incompatibilities": [],
+        "upgrade_command": "npm install clsx@^{version}",
+        "ecosystem": "npm"
+    },
+    "zustand": {
+        "recommended": "5.0.2",
+        "min_compatible": "4.4.0",
+        "incompatibilities": [],
+        "upgrade_command": "npm install zustand@^{version}",
+        "ecosystem": "npm"
+    },
+    "vue": {
+        "recommended": "3.5.13",
+        "min_compatible": "3.3.0",
+        "incompatibilities": [
+            {"condition": "<3.0.0", "reason": "Vue 2 está en Fin de Vida oficial (EOL)"}
+        ],
+        "upgrade_command": "npm install vue@^{version}",
+        "ecosystem": "npm"
+    },
+    "eslint": {
+        "recommended": "9.17.0",
+        "min_compatible": "8.56.0",
+        "incompatibilities": [
+            {"condition": "<8.0.0", "reason": "Incompatible con plugins modernos y configuración modular"}
+        ],
+        "upgrade_command": "npm install -D eslint@^{version}",
+        "ecosystem": "npm"
+    },
+    "prettier": {
+        "recommended": "3.4.2",
+        "min_compatible": "3.0.0",
+        "incompatibilities": [],
+        "upgrade_command": "npm install -D prettier@^{version}",
+        "ecosystem": "npm"
+    },
+    "@types/react": {
+        "recommended": "18.3.18",
+        "min_compatible": "18.2.0",
+        "incompatibilities": [],
+        "upgrade_command": "npm install -D @types/react@^{version}",
+        "ecosystem": "npm"
+    },
+    "@types/react-dom": {
+        "recommended": "18.3.5",
+        "min_compatible": "18.2.0",
+        "incompatibilities": [],
+        "upgrade_command": "npm install -D @types/react-dom@^{version}",
+        "ecosystem": "npm"
+    },
+    "@vitejs/plugin-react": {
+        "recommended": "4.3.4",
+        "min_compatible": "4.0.0",
+        "incompatibilities": [],
+        "upgrade_command": "npm install -D @vitejs/plugin-react@^{version}",
+        "ecosystem": "npm"
+    },
+    "moment": {
+        "recommended": "2.30.1",
+        "min_compatible": "2.29.4",
+        "incompatibilities": [
+            {"condition": "<2.29.4", "reason": "Vulnerabilidad ReDoS (CVE-2022-31129). Librería en mantenimiento: se sugiere migrar a date-fns"}
+        ],
+        "upgrade_command": "npm install moment@^{version}",
+        "ecosystem": "npm"
+    },
+    "jsonwebtoken": {
+        "recommended": "9.0.2",
+        "min_compatible": "9.0.0",
+        "incompatibilities": [
+            {"condition": "<9.0.0", "reason": "Vulnerabilidad crítica en validación de claves asimétricas (CVE-2022-23529)"}
+        ],
+        "upgrade_command": "npm install jsonwebtoken@^{version}",
+        "ecosystem": "npm"
+    },
+
+    # ── Java / Maven Ecosistema ─────────────────────────────────────────
+    "spring-boot-starter-web": {
+        "recommended": "3.4.1",
+        "min_compatible": "3.0.0",
+        "incompatibilities": [
+            {"condition": "<3.0.0", "reason": "Spring Boot 2.x está en EOL y requiere Java 8/11. Spring Boot 3 requiere Java 17+"}
+        ],
+        "upgrade_command": "<version>{version}</version>",
+        "ecosystem": "maven"
+    },
+    "jackson-databind": {
+        "recommended": "2.18.2",
+        "min_compatible": "2.15.0",
+        "incompatibilities": [
+            {"condition": "<2.14.0", "reason": "Vulnerabilidades de deserialización polimórfica"}
+        ],
+        "upgrade_command": "<version>{version}</version>",
+        "ecosystem": "maven"
+    },
+    "log4j-core": {
+        "recommended": "2.24.3",
+        "min_compatible": "2.17.1",
+        "incompatibilities": [
+            {"condition": "<2.17.1", "reason": "Vulnerabilidad crítica Log4Shell RCE (CVE-2021-44228)"}
+        ],
+        "upgrade_command": "<version>{version}</version>",
+        "ecosystem": "maven"
+    },
+
+    # ── Go Ecosistema ───────────────────────────────────────────────────
+    "github.com/gin-gonic/gin": {
+        "recommended": "v1.10.0",
+        "min_compatible": "v1.9.0",
+        "incompatibilities": [],
+        "upgrade_command": "go get github.com/gin-gonic/gin@{version}",
+        "ecosystem": "go"
+    },
+    "gorm.io/gorm": {
+        "recommended": "v1.25.12",
+        "min_compatible": "v1.24.0",
+        "incompatibilities": [],
+        "upgrade_command": "go get gorm.io/gorm@{version}",
+        "ecosystem": "go"
+    },
+
+    # ── Rust Ecosistema ─────────────────────────────────────────────────
+    "tokio": {
+        "recommended": "1.42.0",
+        "min_compatible": "1.35.0",
+        "incompatibilities": [],
+        "upgrade_command": "cargo update -p tokio --precise {version}",
+        "ecosystem": "cargo"
+    },
+    "serde": {
+        "recommended": "1.0.216",
+        "min_compatible": "1.0.190",
+        "incompatibilities": [],
+        "upgrade_command": "cargo update -p serde --precise {version}",
+        "ecosystem": "cargo"
     }
 }
 
@@ -232,45 +515,39 @@ class DependencyVersionAnalyzer:
         extracted_deps: List[Dict[str, Any]] = []
 
         # 1. Parsear manifiestos
-        # Python: requirements.txt, pyproject.toml, Pipfile
-        for req_file in root.rglob("requirements*.txt"):
-            if self._is_ignored_path(req_file):
-                continue
-            extracted_deps.extend(self._parse_requirements_txt(req_file))
+        # Python: requirements*.txt, pyproject.toml, Pipfile
+        for req_file in root.rglob("*.txt"):
+            if "requirements" in req_file.name.lower() or "deps" in req_file.name.lower():
+                if not self._is_ignored_path(req_file, root):
+                    extracted_deps.extend(self._parse_requirements_txt(req_file, root))
 
         for pyproject in root.rglob("pyproject.toml"):
-            if self._is_ignored_path(pyproject):
-                continue
-            extracted_deps.extend(self._parse_pyproject_toml(pyproject))
+            if not self._is_ignored_path(pyproject, root):
+                extracted_deps.extend(self._parse_pyproject_toml(pyproject, root))
 
         for pipfile in root.rglob("Pipfile"):
-            if self._is_ignored_path(pipfile):
-                continue
-            extracted_deps.extend(self._parse_pipfile(pipfile))
+            if not self._is_ignored_path(pipfile, root):
+                extracted_deps.extend(self._parse_pipfile(pipfile, root))
 
         # Node / JS / TS: package.json
         for pkg_file in root.rglob("package.json"):
-            if self._is_ignored_path(pkg_file):
-                continue
-            extracted_deps.extend(self._parse_package_json(pkg_file))
+            if not self._is_ignored_path(pkg_file, root):
+                extracted_deps.extend(self._parse_package_json(pkg_file, root))
 
         # Java / Maven: pom.xml
         for pom_file in root.rglob("pom.xml"):
-            if self._is_ignored_path(pom_file):
-                continue
-            extracted_deps.extend(self._parse_pom_xml(pom_file))
+            if not self._is_ignored_path(pom_file, root):
+                extracted_deps.extend(self._parse_pom_xml(pom_file, root))
 
         # Go: go.mod
         for gomod in root.rglob("go.mod"):
-            if self._is_ignored_path(gomod):
-                continue
-            extracted_deps.extend(self._parse_go_mod(gomod))
+            if not self._is_ignored_path(gomod, root):
+                extracted_deps.extend(self._parse_go_mod(gomod, root))
 
         # Rust: Cargo.toml
         for cargo in root.rglob("Cargo.toml"):
-            if self._is_ignored_path(cargo):
-                continue
-            extracted_deps.extend(self._parse_cargo_toml(cargo))
+            if not self._is_ignored_path(cargo, root):
+                extracted_deps.extend(self._parse_cargo_toml(cargo, root))
 
         # 2. Desduplicar dependencias (misma dep en mismo archivo)
         seen_keys = set()
@@ -330,7 +607,12 @@ class DependencyVersionAnalyzer:
         if total_deps == 0:
             score = 100.0
         else:
-            penalty = (incompatible_count * 30.0) + (major_count * 15.0) + (minor_count * 5.0) + (patch_count * 2.0)
+            # Penalización ponderada:
+            # - Incompatibilidades críticas: -30 pts c/u
+            # - Saltos mayores pendientes: -12 pts c/u
+            # - Saltos menores pendientes: -4 pts c/u
+            # - Parches pendientes: -1.5 pts c/u
+            penalty = (incompatible_count * 30.0) + (major_count * 12.0) + (minor_count * 4.0) + (patch_count * 1.5)
             score = max(0.0, min(100.0, round(100.0 - penalty, 1)))
 
         ecosystems = sorted(list(set(d["ecosystem"] for d in evaluated_deps)))
@@ -351,41 +633,54 @@ class DependencyVersionAnalyzer:
     def _evaluate_package(self, pkg_name: str, current_ver: str, ecosystem: str) -> Dict[str, Any]:
         """Evalúa un paquete individual contra el catálogo o heurísticas semver."""
         info = self.catalog.get(pkg_name.lower())
-        
+        clean_raw_ver = str(current_ver).strip() if current_ver else ""
+        is_unpinned = clean_raw_ver in ("", "unspecified", "*", "latest", "any")
+
         # Caso 1: Paquete en catálogo conocido
         if info:
             rec_ver = info["recommended"]
             cmd_tpl = info.get("upgrade_command", "npm install {pkg}@{version}" if ecosystem == "npm" else "pip install --upgrade {pkg}=={version}")
             cmd = cmd_tpl.format(pkg=pkg_name, version=rec_ver)
 
+            # Si la versión no está fijada (unpinned)
+            if is_unpinned:
+                return {
+                    "recommended_version": rec_ver,
+                    "status": "minor_update",
+                    "is_compatible": True,
+                    "risk_level": "medium",
+                    "reason": f"Dependencia sin fijar (versión flotante). Se recomienda fijar a la versión estable {rec_ver} para compilaciones reproducibles.",
+                    "upgrade_command": cmd,
+                }
+
             # Verificar incompatibilidades declaradas
             for incomp in info.get("incompatibilities", []):
                 cond = incomp.get("condition", "")
                 if cond.startswith("<"):
                     threshold_ver = cond[1:]
-                    if compare_versions(current_ver, threshold_ver) < 0:
+                    if compare_versions(clean_raw_ver, threshold_ver) < 0:
                         return {
                             "recommended_version": rec_ver,
                             "status": "incompatible",
                             "is_compatible": False,
                             "risk_level": "critical",
-                            "reason": f"Incompatibilidad crítica detectada: {incomp.get('reason', 'Versión no soportada.')}",
+                            "reason": f"Incompatibilidad crítica: {incomp.get('reason', 'Versión no soportada')}",
                             "upgrade_command": cmd,
                         }
 
             # Comparar versión actual con recomendada
-            cmp = compare_versions(current_ver, rec_ver)
-            if cmp >= 0 or not current_ver or current_ver == "unspecified":
+            cmp = compare_versions(clean_raw_ver, rec_ver)
+            if cmp >= 0:
                 return {
                     "recommended_version": rec_ver,
                     "status": "up_to_date",
                     "is_compatible": True,
                     "risk_level": "low",
-                    "reason": "La dependencia se encuentra en una versión estable y compatible.",
+                    "reason": "La dependencia se encuentra en una versión moderna, estable y compatible.",
                     "upgrade_command": cmd,
                 }
 
-            cur_sem = parse_semver(current_ver)
+            cur_sem = parse_semver(clean_raw_ver)
             rec_sem = parse_semver(rec_ver)
 
             if cur_sem[0] < rec_sem[0]:
@@ -394,7 +689,7 @@ class DependencyVersionAnalyzer:
                     "status": "major_update",
                     "is_compatible": False,
                     "risk_level": "high",
-                    "reason": f"Actualización mayor disponible (v{cur_sem[0]} → v{rec_sem[0]}). Puede incluir breaking changes.",
+                    "reason": f"Salto de versión mayor disponible (v{cur_sem[0]} → v{rec_sem[0]}). Puede requerir revisión de breaking changes.",
                     "upgrade_command": cmd,
                 }
             elif cur_sem[1] < rec_sem[1]:
@@ -403,7 +698,7 @@ class DependencyVersionAnalyzer:
                     "status": "minor_update",
                     "is_compatible": True,
                     "risk_level": "medium",
-                    "reason": f"Actualización menor disponible (v{current_ver} → v{rec_ver}). Nuevas características y mejoras de rendimiento.",
+                    "reason": f"Actualización menor disponible (v{clean_raw_ver} → v{rec_ver}) con nuevas funciones y optimizaciones.",
                     "upgrade_command": cmd,
                 }
             else:
@@ -412,34 +707,33 @@ class DependencyVersionAnalyzer:
                     "status": "patch_update",
                     "is_compatible": True,
                     "risk_level": "low",
-                    "reason": f"Parche disponible (v{current_ver} → v{rec_ver}) con correcciones de errores.",
+                    "reason": f"Parche de estabilidad disponible (v{clean_raw_ver} → v{rec_ver}) con correcciones de errores.",
                     "upgrade_command": cmd,
                 }
 
-        # Caso 2: Paquete no catalogado expresamente (heurística genérica)
-        clean_ver = re.sub(r"^[^\d]*", "", current_ver.strip())
-        if not clean_ver:
+        # Caso 2: Paquete no catalogado expresamente (heurística genérica SemVer)
+        if is_unpinned:
             return {
-                "recommended_version": "latest",
-                "status": "up_to_date",
+                "recommended_version": "fijar versión",
+                "status": "patch_update",
                 "is_compatible": True,
-                "risk_level": "low",
-                "reason": "Versión flexible o dinámica sin restricciones fijas detectadas.",
+                "risk_level": "medium",
+                "reason": "Versión sin fijar en el manifiesto. Se aconseja especificar versión exacta o rango acotado.",
                 "upgrade_command": f"pip install --upgrade {pkg_name}" if ecosystem == "python" else f"npm update {pkg_name}",
             }
 
-        cur_sem = parse_semver(clean_ver)
+        cur_sem = parse_semver(clean_raw_ver)
         if cur_sem[0] == 0 and cur_sem[1] == 0 and cur_sem[2] == 0:
             return {
                 "recommended_version": "1.0.0",
                 "status": "up_to_date",
                 "is_compatible": True,
                 "risk_level": "low",
-                "reason": "Versión activa sin vulnerabilidades conocidas en catálogo.",
+                "reason": "Versión activa sin advertencias conocidas.",
                 "upgrade_command": f"pip install --upgrade {pkg_name}" if ecosystem == "python" else f"npm update {pkg_name}",
             }
 
-        # Si es versión 0.x antigua (pre-1.0)
+        # Si es versión 0.x inicial muy antigua
         if cur_sem[0] == 0 and cur_sem[1] < 5:
             rec_v = f"0.{cur_sem[1] + 1}.0"
             return {
@@ -447,7 +741,7 @@ class DependencyVersionAnalyzer:
                 "status": "minor_update",
                 "is_compatible": True,
                 "risk_level": "medium",
-                "reason": f"Paquete en fase 0.x inicial. Se sugiere actualizar a versión más reciente {rec_v}.",
+                "reason": f"Paquete en fase inicial pre-1.0 (v{clean_raw_ver}). Se sugiere actualizar a versión reciente {rec_v}.",
                 "upgrade_command": f"pip install --upgrade {pkg_name}=={rec_v}" if ecosystem == "python" else f"npm install {pkg_name}@{rec_v}",
             }
 
@@ -462,56 +756,76 @@ class DependencyVersionAnalyzer:
 
     # ── Parsers de Manifiestos ─────────────────────────────────────────
 
-    def _parse_requirements_txt(self, file_path: Path) -> List[Dict[str, Any]]:
+    def _get_rel_source(self, file_path: Path, base_path: Optional[Path] = None) -> str:
+        if base_path:
+            try:
+                return str(file_path.relative_to(base_path)).replace("\\", "/")
+            except ValueError:
+                pass
+        return file_path.name
+
+    def _parse_requirements_txt(self, file_path: Path, base_path: Optional[Path] = None) -> List[Dict[str, Any]]:
         results = []
+        source_name = self._get_rel_source(file_path, base_path)
         try:
             with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
-                for line in f:
-                    line = line.strip()
-                    if not line or line.startswith("#") or line.startswith("-"):
+                for raw_line in f:
+                    line = raw_line.split("#")[0].strip()
+                    if not line or line.startswith("-") or line.startswith("@"):
                         continue
-                    # Match name==1.2.3, name>=1.2.3, name~=1.2.3, etc.
-                    match = re.match(r"^([a-zA-Z0-9_\-\.]+)(?:([=><~!^]+)([\d\w\.\-]+))?", line)
+                    # Match name==1.2.3, name>=1.2.3, name~=1.2.3, name, etc.
+                    match = re.match(r"^([a-zA-Z0-9_\-\.]+)(?:\s*([=><~!^]+)\s*([\d\w\.\-]+))?", line)
                     if match:
-                        name = match.group(1)
-                        version = match.group(3) or "unspecified"
+                        name = match.group(1).strip()
+                        raw_v = match.group(3) or "unspecified"
+                        clean_v = re.sub(r"[\^~>=<]", "", raw_v).strip() if raw_v != "unspecified" else "unspecified"
                         results.append({
                             "package_name": name,
-                            "current_version": version,
+                            "current_version": clean_v or "unspecified",
                             "ecosystem": "python",
-                            "source_file": file_path.name,
+                            "source_file": source_name,
                         })
         except Exception:
             pass
         return results
 
-    def _parse_package_json(self, file_path: Path) -> List[Dict[str, Any]]:
+    def _parse_package_json(self, file_path: Path, base_path: Optional[Path] = None) -> List[Dict[str, Any]]:
         results = []
+        source_name = self._get_rel_source(file_path, base_path)
         try:
             with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
                 data = json.load(f)
-                deps = data.get("dependencies", {})
-                dev_deps = data.get("devDependencies", {})
+                deps = data.get("dependencies") or {}
+                dev_deps = data.get("devDependencies") or {}
+                peer_deps = data.get("peerDependencies") or {}
+                opt_deps = data.get("optionalDependencies") or {}
 
-                for name, ver in {**deps, **dev_deps}.items():
+                all_npm_deps = {}
+                all_npm_deps.update(deps)
+                all_npm_deps.update(dev_deps)
+                all_npm_deps.update(peer_deps)
+                all_npm_deps.update(opt_deps)
+
+                for name, ver in all_npm_deps.items():
                     clean_ver = re.sub(r"[\^~>=<]", "", str(ver)).strip()
                     results.append({
                         "package_name": name,
                         "current_version": clean_ver or str(ver),
                         "ecosystem": "npm",
-                        "source_file": file_path.name,
+                        "source_file": source_name,
                     })
         except Exception:
             pass
         return results
 
-    def _parse_pyproject_toml(self, file_path: Path) -> List[Dict[str, Any]]:
+    def _parse_pyproject_toml(self, file_path: Path, base_path: Optional[Path] = None) -> List[Dict[str, Any]]:
         results = []
+        source_name = self._get_rel_source(file_path, base_path)
         try:
             with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
                 in_dependencies = False
-                for line in f:
-                    line = line.strip()
+                for raw_line in f:
+                    line = raw_line.split("#")[0].strip()
                     if line.startswith("[") and ("dependencies" in line.lower() or "project" in line.lower()):
                         in_dependencies = True
                         continue
@@ -523,24 +837,25 @@ class DependencyVersionAnalyzer:
                         name = parts[0].strip().strip('"\'')
                         ver_raw = parts[1].strip().strip('"\'')
                         clean_ver = re.sub(r"[\^~>=<]", "", ver_raw).strip()
-                        if name and not name.startswith("#"):
+                        if name:
                             results.append({
                                 "package_name": name,
                                 "current_version": clean_ver or "unspecified",
                                 "ecosystem": "python",
-                                "source_file": file_path.name,
+                                "source_file": source_name,
                             })
         except Exception:
             pass
         return results
 
-    def _parse_pipfile(self, file_path: Path) -> List[Dict[str, Any]]:
+    def _parse_pipfile(self, file_path: Path, base_path: Optional[Path] = None) -> List[Dict[str, Any]]:
         results = []
+        source_name = self._get_rel_source(file_path, base_path)
         try:
             with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
                 in_packages = False
-                for line in f:
-                    line = line.strip()
+                for raw_line in f:
+                    line = raw_line.split("#")[0].strip()
                     if line in ("[packages]", "[dev-packages]"):
                         in_packages = True
                         continue
@@ -552,23 +867,23 @@ class DependencyVersionAnalyzer:
                         name = parts[0].strip().strip('"\'')
                         ver_raw = parts[1].strip().strip('"\'')
                         clean_ver = re.sub(r"[\^~>=<*]", "", ver_raw).strip()
-                        if name and not name.startswith("#"):
+                        if name:
                             results.append({
                                 "package_name": name,
                                 "current_version": clean_ver or "unspecified",
                                 "ecosystem": "python",
-                                "source_file": file_path.name,
+                                "source_file": source_name,
                             })
         except Exception:
             pass
         return results
 
-    def _parse_pom_xml(self, file_path: Path) -> List[Dict[str, Any]]:
+    def _parse_pom_xml(self, file_path: Path, base_path: Optional[Path] = None) -> List[Dict[str, Any]]:
         results = []
+        source_name = self._get_rel_source(file_path, base_path)
         try:
             tree = ET.parse(file_path)
             root = tree.getroot()
-            # Handle XML namespaces
             ns = {"m": root.tag.split("}")[0].strip("{")} if "}" in root.tag else {}
             prefix = "m:" if ns else ""
             
@@ -580,14 +895,15 @@ class DependencyVersionAnalyzer:
                         "package_name": art_elem.text.strip(),
                         "current_version": ver_elem.text.strip() if ver_elem is not None and ver_elem.text else "unspecified",
                         "ecosystem": "maven",
-                        "source_file": file_path.name,
+                        "source_file": source_name,
                     })
         except Exception:
             pass
         return results
 
-    def _parse_go_mod(self, file_path: Path) -> List[Dict[str, Any]]:
+    def _parse_go_mod(self, file_path: Path, base_path: Optional[Path] = None) -> List[Dict[str, Any]]:
         results = []
+        source_name = self._get_rel_source(file_path, base_path)
         try:
             with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
                 in_require = False
@@ -608,19 +924,20 @@ class DependencyVersionAnalyzer:
                                 "package_name": name,
                                 "current_version": ver,
                                 "ecosystem": "go",
-                                "source_file": file_path.name,
+                                "source_file": source_name,
                             })
         except Exception:
             pass
         return results
 
-    def _parse_cargo_toml(self, file_path: Path) -> List[Dict[str, Any]]:
+    def _parse_cargo_toml(self, file_path: Path, base_path: Optional[Path] = None) -> List[Dict[str, Any]]:
         results = []
+        source_name = self._get_rel_source(file_path, base_path)
         try:
             with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
                 in_deps = False
-                for line in f:
-                    line = line.strip()
+                for raw_line in f:
+                    line = raw_line.split("#")[0].strip()
                     if line in ("[dependencies]", "[dev-dependencies]"):
                         in_deps = True
                         continue
@@ -635,12 +952,38 @@ class DependencyVersionAnalyzer:
                             "package_name": name,
                             "current_version": ver,
                             "ecosystem": "cargo",
-                            "source_file": file_path.name,
+                            "source_file": source_name,
                         })
         except Exception:
             pass
         return results
 
-    def _is_ignored_path(self, path: Path) -> bool:
-        ignored = {".git", "node_modules", ".venv", "venv", "dist", "build", ".pytest_cache", ".gemini", "temp_repos"}
+    def _is_ignored_path(self, path: Path, base_path: Optional[Path] = None) -> bool:
+        ignored = {
+            ".git",
+            ".svn",
+            ".hg",
+            "node_modules",
+            "__pycache__",
+            ".venv",
+            "venv",
+            "env",
+            ".env",
+            "dist",
+            "build",
+            "out",
+            ".next",
+            ".nuxt",
+            ".pytest_cache",
+            ".gemini",
+            ".agents",
+            "coverage",
+        }
+        if base_path:
+            try:
+                rel = path.relative_to(base_path)
+                return any(part in ignored for part in rel.parts)
+            except ValueError:
+                pass
         return any(part in ignored for part in path.parts)
+

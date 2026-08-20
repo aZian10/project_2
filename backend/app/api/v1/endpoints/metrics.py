@@ -94,6 +94,45 @@ def get_dependencies_audit(repo_id: str, db: Session = Depends(get_db)):
         .first()
     )
 
+    if dep_metric and dep_metric.detalles and len(dep_metric.detalles.get("dependencies", [])) > 0:
+        details = dict(dep_metric.detalles)
+        details["repo_id"] = repo_id
+        details["run_id"] = last_run.id
+        return details
+
+    # Si no hay dependencias en el registro histórico, ejecutar auditoría en caliente
+    try:
+        from app.analyzers.repo_cloner import RepoCloner
+        from app.analyzers.dependency_version_analyzer import DependencyVersionAnalyzer
+
+        cloner = RepoCloner()
+        local_path, _, is_temp = cloner.prepare_repo(repo.url, last_run.branch or "main")
+        analyzer = DependencyVersionAnalyzer()
+        deps_data = analyzer.analyze_dependencies(local_path)
+        if is_temp:
+            cloner.cleanup(local_path)
+
+        if deps_data and deps_data.get("total_dependencies", 0) > 0:
+            if not dep_metric:
+                dep_metric = Metric(
+                    run_id=last_run.id,
+                    criterio="dependency_version_control",
+                    valor=deps_data.get("score", 100.0),
+                    detalles=deps_data,
+                )
+                db.add(dep_metric)
+            else:
+                dep_metric.detalles = deps_data
+                dep_metric.valor = deps_data.get("score", 100.0)
+            db.commit()
+
+            details = dict(deps_data)
+            details["repo_id"] = repo_id
+            details["run_id"] = last_run.id
+            return details
+    except Exception:
+        pass
+
     if dep_metric and dep_metric.detalles:
         details = dict(dep_metric.detalles)
         details["repo_id"] = repo_id
