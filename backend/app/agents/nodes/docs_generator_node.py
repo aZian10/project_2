@@ -3,22 +3,10 @@ from typing import Dict, Any, List
 from app.schemas.state import AnalysisState
 
 
-def docs_generator_node(state: AnalysisState) -> Dict[str, Any]:
-    """Nodo 5: Genera automáticamente ADRs y resúmenes técnicos en Markdown."""
-    generated_docs: List[Dict[str, Any]] = []
-    repo_url = state.get("repo_url", "repo")
-    repo_name = repo_url.split("/")[-1].replace(".git", "")
-    arch_diff = state.get("architecture_diff", {})
-    solid_violations = state.get("solid_violations", [])
-    eval_report = state.get("evaluation_report", {})
-
-    now_str = datetime.utcnow().strftime("%Y-%m-%d")
-
-    # 1. Generar ADR si hay dependencias circulares detectadas
-    if arch_diff.get("has_cycles"):
-        cycles = arch_diff.get("circular_dependencies", [])
-        cycles_desc = "\n".join([f"- `{' -> '.join(c)}`" for c in cycles])
-        adr_content = f"""# ADR-0001: Ruptura de Dependencias Circulares en {repo_name}
+def _build_circular_dependencies_adr(repo_name: str, now_str: str, cycles: List[List[str]]) -> Dict[str, Any]:
+    """Genera el documento de Architecture Decision Record (ADR) para dependencias circulares."""
+    cycles_desc = "\n".join([f"- `{' -> '.join(c)}`" for c in cycles])
+    adr_content = f"""# ADR-0001: Ruptura de Dependencias Circulares en {repo_name}
 
 **Fecha:** {now_str}  
 **Estado:** Propuesto (Autogenerado por CodeSentinel)  
@@ -44,14 +32,17 @@ Las dependencias circulares violan el principio **Acyclic Dependencies Principle
 - **Positivas:** Desacoplamiento total entre subsistemas, mayor testabilidad con mocks independientes, prevención de fallos de inicialización.
 - **Riesgos:** Requiere refactorizar las firmas de importación de los módulos afectados.
 """
-        generated_docs.append({
-            "tipo": "adr",
-            "path": f"adrs/ADR-0001-breaking-circular-dependencies-{repo_name}.md",
-            "titulo": f"ADR-0001: Ruptura de Dependencias Circulares en {repo_name}",
-            "contenido": adr_content,
-        })
+    return {
+        "tipo": "adr",
+        "path": f"adrs/ADR-0001-breaking-circular-dependencies-{repo_name}.md",
+        "titulo": f"ADR-0001: Ruptura de Dependencias Circulares en {repo_name}",
+        "contenido": adr_content,
+    }
 
-    # 2. Generar Resumen General del Análisis de Arquitectura
+
+def _build_architecture_summary(repo_name: str, now_str: str, eval_report: Dict[str, Any]) -> Dict[str, Any]:
+    """Genera el documento resumen de salud de arquitectura en formato Markdown."""
+    scores = eval_report.get("criterion_scores", {})
     summary_content = f"""# Resumen de Salud de Arquitectura: {repo_name}
 
 **Fecha:** {now_str}  
@@ -63,12 +54,12 @@ Las dependencias circulares violan el principio **Acyclic Dependencies Principle
 ## 📊 Desglose de Criterios
 | Criterio | Puntaje |
 |---|---|
-| Índice de Mantenibilidad | {eval_report.get('criterion_scores', {}).get('maintainability_index', 0)} / 100 |
-| Complejidad Ciclomática | {eval_report.get('criterion_scores', {}).get('cyclomatic_complexity', 0)} / 100 |
-| Principios SOLID | {eval_report.get('criterion_scores', {}).get('solid_principles', 0)} / 100 |
-| Duplicación de Código | {eval_report.get('criterion_scores', {}).get('code_duplication', 0)} / 100 |
-| Directrices de Arquitectura | {eval_report.get('criterion_scores', {}).get('architecture', 0)} / 100 |
-| Clean Code | {eval_report.get('criterion_scores', {}).get('clean_code', 0)} / 100 |
+| Índice de Mantenibilidad | {scores.get('maintainability_index', 0)} / 100 |
+| Complejidad Ciclomática | {scores.get('cyclomatic_complexity', 0)} / 100 |
+| Principios SOLID | {scores.get('solid_principles', 0)} / 100 |
+| Duplicación de Código | {scores.get('code_duplication', 0)} / 100 |
+| Directrices de Arquitectura | {scores.get('architecture', 0)} / 100 |
+| Clean Code | {scores.get('clean_code', 0)} / 100 |
 
 ---
 
@@ -78,12 +69,31 @@ Las dependencias circulares violan el principio **Acyclic Dependencies Principle
 - **Hallazgos de Severidad Alta:** {eval_report.get('high_findings', 0)}
 - **Advertencias:** {eval_report.get('warning_findings', 0)}
 """
-    generated_docs.append({
+    return {
         "tipo": "summary",
         "path": f"module-docs/{repo_name}-architecture-summary.md",
         "titulo": f"Resumen de Arquitectura: {repo_name}",
         "contenido": summary_content,
-    })
+    }
+
+
+def docs_generator_node(state: AnalysisState) -> Dict[str, Any]:
+    """Nodo 5: Genera automáticamente ADRs y resúmenes técnicos en Markdown."""
+    repo_url = state.get("repo_url", "repo")
+    repo_name = repo_url.split("/")[-1].replace(".git", "")
+    arch_diff = state.get("architecture_diff", {})
+    eval_report = state.get("evaluation_report", {})
+    now_str = datetime.utcnow().strftime("%Y-%m-%d")
+
+    generated_docs: List[Dict[str, Any]] = []
+
+    # 1. Generar ADR si hay dependencias circulares detectadas
+    if arch_diff.get("has_cycles"):
+        cycles = arch_diff.get("circular_dependencies", [])
+        generated_docs.append(_build_circular_dependencies_adr(repo_name, now_str, cycles))
+
+    # 2. Generar Resumen General del Análisis de Arquitectura
+    generated_docs.append(_build_architecture_summary(repo_name, now_str, eval_report))
 
     return {
         "generated_docs": generated_docs,

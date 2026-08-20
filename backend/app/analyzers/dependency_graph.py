@@ -1,10 +1,87 @@
 from pathlib import Path
-from typing import Dict, List, Set, Any
+from typing import Dict, List, Set, Any, Optional, Tuple
 from app.schemas.state import FileNode
+
+
+SUPPORTED_EXTENSIONS = (".py", ".ts", ".tsx", ".js", ".jsx", ".go", ".java")
 
 
 class DependencyGraphAnalyzer:
     """Construye el grafo de dependencias del repositorio y detecta ciclos y violaciones de capas."""
+
+    def _get_canonical_module_name(self, file_path: str, repo_root: Path) -> str:
+        """Determina el nombre canónico normalizado del módulo sin extensión."""
+        try:
+            rel_path = Path(file_path).relative_to(repo_root)
+        except ValueError:
+            rel_path = Path(file_path)
+
+        clean_rel = str(rel_path).replace("\\", "/")
+        for ext in SUPPORTED_EXTENSIONS:
+            if clean_rel.endswith(ext):
+                clean_rel = clean_rel[:-len(ext)]
+                break
+        return clean_rel
+
+    def _build_module_keys_map(
+        self,
+        file_nodes: List[FileNode],
+        repo_root: Path,
+    ) -> Tuple[Dict[str, str], Set[str]]:
+        """Construye el mapeo de alias y submódulos hacia nombres canónicos."""
+        module_keys: Dict[str, str] = {}
+        canonical_modules: Set[str] = set()
+
+        for node in file_nodes:
+            canonical = self._get_canonical_module_name(node.path, repo_root)
+            canonical_modules.add(canonical)
+
+            dot_canonical = canonical.replace("/", ".")
+            module_keys[canonical] = canonical
+            module_keys[dot_canonical] = canonical
+
+            parts = dot_canonical.split(".")
+            for i in range(len(parts)):
+                sub_import = ".".join(parts[i:])
+                if sub_import:
+                    module_keys[sub_import] = canonical
+                sub_slash = "/".join(parts[i:])
+                if sub_slash:
+                    module_keys[sub_slash] = canonical
+
+        return module_keys, canonical_modules
+
+    def _resolve_import_target(self, imp: str, module_keys: Dict[str, str]) -> Optional[str]:
+        """Resuelve el nombre canónico correspondiente a una sentencia de import."""
+        imp_clean = imp.replace("\\", "/").strip()
+        if imp_clean in module_keys:
+            return module_keys[imp_clean]
+
+        imp_dots = imp_clean.replace("/", ".")
+        for key, canonical in module_keys.items():
+            if imp_dots == key or imp_dots.endswith(f".{key}") or key.endswith(f".{imp_dots}"):
+                return canonical
+        return None
+
+    def _build_adjacency_list(
+        self,
+        file_nodes: List[FileNode],
+        repo_root: Path,
+        module_keys: Dict[str, str],
+        canonical_modules: Set[str],
+    ) -> Dict[str, List[str]]:
+        """Construye la lista de adyacencias del grafo de dependencias."""
+        adjacency_list: Dict[str, List[str]] = {mod: [] for mod in canonical_modules}
+
+        for node in file_nodes:
+            src_canonical = self._get_canonical_module_name(node.path, repo_root)
+            for imp in node.imports:
+                target_canonical = self._resolve_import_target(imp, module_keys)
+                if target_canonical and target_canonical != src_canonical:
+                    if target_canonical not in adjacency_list.setdefault(src_canonical, []):
+                        adjacency_list[src_canonical].append(target_canonical)
+
+        return adjacency_list
 
     def build_graph(self, file_nodes: List[FileNode], repo_root: str | Path) -> Dict[str, Any]:
         """
@@ -16,82 +93,11 @@ class DependencyGraphAnalyzer:
             - metrics: Fan-in, Fan-out e inestabilidad por módulo
         """
         root = Path(repo_root)
-        module_keys: Dict[str, str] = {}  # Varios alias -> Canonical module name
-        canonical_modules: Set[str] = set()
+        module_keys, canonical_modules = self._build_module_keys_map(file_nodes, root)
+        adjacency_list = self._build_adjacency_list(file_nodes, root, module_keys, canonical_modules)
 
-        # 1. Mapear nombres canónicos de módulos internos
-        for node in file_nodes:
-            try:
-                rel_path = Path(node.path).relative_to(root)
-            except ValueError:
-                rel_path = Path(node.path)
-
-            clean_rel = str(rel_path).replace("\\", "/")
-            for ext in (".py", ".ts", ".tsx", ".js", ".jsx", ".go", ".java"):
-                if clean_rel.endswith(ext):
-                    clean_rel = clean_rel[:-len(ext)]
-                    break
-
-            canonical = clean_rel
-            canonical_modules.add(canonical)
-
-            # Registrar distintas formas en que este archivo puede ser importado
-            dot_canonical = canonical.replace("/", ".")
-            module_keys[canonical] = canonical
-            module_keys[dot_canonical] = canonical
-            
-            # Soportar prefijos como 'app.' o partes de la ruta
-            parts = dot_canonical.split(".")
-            for i in range(len(parts)):
-                sub_import = ".".join(parts[i:])
-                if sub_import:
-                    module_keys[sub_import] = canonical
-                sub_slash = "/".join(parts[i:])
-                if sub_slash:
-                    module_keys[sub_slash] = canonical
-
-        # 2. Construir lista de adyacencias
-        adjacency_list: Dict[str, List[str]] = {mod: [] for mod in canonical_modules}
-
-        for node in file_nodes:
-            try:
-                rel_path = Path(node.path).relative_to(root)
-            except ValueError:
-                rel_path = Path(node.path)
-
-            clean_rel = str(rel_path).replace("\\", "/")
-            for ext in (".py", ".ts", ".tsx", ".js", ".jsx", ".go", ".java"):
-                if clean_rel.endswith(ext):
-                    clean_rel = clean_rel[:-len(ext)]
-                    break
-            src_canonical = clean_rel
-
-            for imp in node.imports:
-                imp_clean = imp.replace("\\", "/").strip()
-                target_canonical = None
-
-                # Intento 1: Coincidencia directa en el mapa de claves
-                if imp_clean in module_keys:
-                    target_canonical = module_keys[imp_clean]
-                else:
-                    # Intento 2: Buscar si algún módulo canónico termina en o coincide con el import
-                    imp_dots = imp_clean.replace("/", ".")
-                    for key, canonical in module_keys.items():
-                        if imp_dots == key or imp_dots.endswith(f".{key}") or key.endswith(f".{imp_dots}"):
-                            target_canonical = canonical
-                            break
-
-                if target_canonical and target_canonical != src_canonical:
-                    if target_canonical not in adjacency_list.setdefault(src_canonical, []):
-                        adjacency_list[src_canonical].append(target_canonical)
-
-        # 3. Detección de ciclos (DFS)
         circular_dependencies = self._find_cycles(adjacency_list)
-
-        # 4. Detección de violaciones de capas
         layer_violations = self._check_layering_rules(adjacency_list)
-
-        # 5. Métricas de Acoplamiento (Fan-in, Fan-out, Inestabilidad)
         coupling_metrics = self._calculate_coupling(adjacency_list)
 
         return {
@@ -119,11 +125,8 @@ class DependencyGraphAnalyzer:
                 if neighbor not in visited:
                     dfs(neighbor)
                 elif neighbor in rec_stack:
-                    # Ciclo detectado: extraer desde la primera aparición del vecino
                     cycle_start = path.index(neighbor)
                     cycle = path[cycle_start:] + [neighbor]
-                    
-                    # Normalizar ciclo para evitar duplicados rotados (e.g. A->B->C vs B->C->A)
                     if not self._is_duplicate_cycle(cycle, cycles):
                         cycles.append(cycle)
 
@@ -183,7 +186,6 @@ class DependencyGraphAnalyzer:
         for node in all_nodes:
             fan_out = len(graph.get(node, []))
             fan_in = sum(1 for src, targets in graph.items() if node in targets)
-            # Inestabilidad I = Ce / (Ca + Ce)
             total = fan_in + fan_out
             instability = round(fan_out / total, 2) if total > 0 else 0.0
 

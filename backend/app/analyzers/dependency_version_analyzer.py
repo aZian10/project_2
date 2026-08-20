@@ -502,216 +502,243 @@ class DependencyVersionAnalyzer:
         """
         root = Path(repo_path)
         if not root.exists() or not root.is_dir():
-            return {
-                "score": 100.0,
-                "total_dependencies": 0,
-                "up_to_date_count": 0,
-                "outdated_count": 0,
-                "incompatible_count": 0,
-                "dependencies": [],
-                "ecosystems": [],
-            }
+            return self._empty_response()
 
-        extracted_deps: List[Dict[str, Any]] = []
-
-        # 1. Parsear manifiestos
-        # Python: requirements*.txt, pyproject.toml, Pipfile
-        for req_file in root.rglob("*.txt"):
-            if "requirements" in req_file.name.lower() or "deps" in req_file.name.lower():
-                if not self._is_ignored_path(req_file, root):
-                    extracted_deps.extend(self._parse_requirements_txt(req_file, root))
-
-        for pyproject in root.rglob("pyproject.toml"):
-            if not self._is_ignored_path(pyproject, root):
-                extracted_deps.extend(self._parse_pyproject_toml(pyproject, root))
-
-        for pipfile in root.rglob("Pipfile"):
-            if not self._is_ignored_path(pipfile, root):
-                extracted_deps.extend(self._parse_pipfile(pipfile, root))
-
-        # Node / JS / TS: package.json
-        for pkg_file in root.rglob("package.json"):
-            if not self._is_ignored_path(pkg_file, root):
-                extracted_deps.extend(self._parse_package_json(pkg_file, root))
-
-        # Java / Maven: pom.xml
-        for pom_file in root.rglob("pom.xml"):
-            if not self._is_ignored_path(pom_file, root):
-                extracted_deps.extend(self._parse_pom_xml(pom_file, root))
-
-        # Go: go.mod
-        for gomod in root.rglob("go.mod"):
-            if not self._is_ignored_path(gomod, root):
-                extracted_deps.extend(self._parse_go_mod(gomod, root))
-
-        # Rust: Cargo.toml
-        for cargo in root.rglob("Cargo.toml"):
-            if not self._is_ignored_path(cargo, root):
-                extracted_deps.extend(self._parse_cargo_toml(cargo, root))
-
-        # 2. Desduplicar dependencias (misma dep en mismo archivo)
-        seen_keys = set()
-        unique_deps: List[Dict[str, Any]] = []
-        for dep in extracted_deps:
-            key = f"{dep['ecosystem']}:{dep['package_name']}:{dep['source_file']}"
-            if key not in seen_keys:
-                seen_keys.add(key)
-                unique_deps.append(dep)
-
-        # 3. Evaluar versiones, obsolescencia e incompatibilidades
-        evaluated_deps: List[Dict[str, Any]] = []
-        up_to_date_count = 0
-        patch_count = 0
-        minor_count = 0
-        major_count = 0
-        incompatible_count = 0
-
-        for dep in unique_deps:
-            pkg_name = dep["package_name"].lower()
-            current_ver = dep["current_version"]
-            source_file = dep["source_file"]
-            ecosystem = dep["ecosystem"]
-
-            eval_res = self._evaluate_package(pkg_name, current_ver, ecosystem)
-            
-            dep_entry = {
-                "package_name": dep["package_name"],
-                "ecosystem": ecosystem,
-                "source_file": source_file,
-                "current_version": current_ver or "unspecified",
-                "recommended_version": eval_res["recommended_version"],
-                "status": eval_res["status"],  # up_to_date, patch_update, minor_update, major_update, incompatible
-                "is_compatible": eval_res["is_compatible"],
-                "risk_level": eval_res["risk_level"],  # low, medium, high, critical
-                "reason": eval_res["reason"],
-                "upgrade_command": eval_res["upgrade_command"],
-            }
-            evaluated_deps.append(dep_entry)
-
-            status = eval_res["status"]
-            if status == "up_to_date":
-                up_to_date_count += 1
-            elif status == "patch_update":
-                patch_count += 1
-            elif status == "minor_update":
-                minor_count += 1
-            elif status == "major_update":
-                major_count += 1
-            elif status == "incompatible":
-                incompatible_count += 1
+        raw_deps = self._collect_manifest_dependencies(root)
+        unique_deps = self._deduplicate_dependencies(raw_deps)
+        evaluated_deps, counts = self._evaluate_dependencies_list(unique_deps)
 
         total_deps = len(evaluated_deps)
-        outdated_count = patch_count + minor_count + major_count + incompatible_count
-
-        # 4. Calcular Puntuación de Salud de Dependencias (0 - 100)
-        if total_deps == 0:
-            score = 100.0
-        else:
-            # Penalización ponderada:
-            # - Incompatibilidades críticas: -30 pts c/u
-            # - Saltos mayores pendientes: -12 pts c/u
-            # - Saltos menores pendientes: -4 pts c/u
-            # - Parches pendientes: -1.5 pts c/u
-            penalty = (incompatible_count * 30.0) + (major_count * 12.0) + (minor_count * 4.0) + (patch_count * 1.5)
-            score = max(0.0, min(100.0, round(100.0 - penalty, 1)))
-
+        score = self._calculate_health_score(counts, total_deps)
         ecosystems = sorted(list(set(d["ecosystem"] for d in evaluated_deps)))
 
         return {
             "score": score,
             "total_dependencies": total_deps,
-            "up_to_date_count": up_to_date_count,
-            "outdated_count": outdated_count,
-            "patch_updates_count": patch_count,
-            "minor_updates_count": minor_count,
-            "major_updates_count": major_count,
-            "incompatible_count": incompatible_count,
+            "up_to_date_count": counts["up_to_date"],
+            "outdated_count": counts["patch"] + counts["minor"] + counts["major"] + counts["incompatible"],
+            "patch_updates_count": counts["patch"],
+            "minor_updates_count": counts["minor"],
+            "major_updates_count": counts["major"],
+            "incompatible_count": counts["incompatible"],
             "ecosystems": ecosystems,
             "dependencies": evaluated_deps,
         }
 
-    def _evaluate_package(self, pkg_name: str, current_ver: str, ecosystem: str) -> Dict[str, Any]:
-        """Evalúa un paquete individual contra el catálogo o heurísticas semver."""
-        info = self.catalog.get(pkg_name.lower())
-        clean_raw_ver = str(current_ver).strip() if current_ver else ""
-        is_unpinned = clean_raw_ver in ("", "unspecified", "*", "latest", "any")
+    def _empty_response(self) -> Dict[str, Any]:
+        return {
+            "score": 100.0,
+            "total_dependencies": 0,
+            "up_to_date_count": 0,
+            "outdated_count": 0,
+            "incompatible_count": 0,
+            "patch_updates_count": 0,
+            "minor_updates_count": 0,
+            "major_updates_count": 0,
+            "dependencies": [],
+            "ecosystems": [],
+        }
 
-        # Caso 1: Paquete en catálogo conocido
-        if info:
-            rec_ver = info["recommended"]
-            cmd_tpl = info.get("upgrade_command", "npm install {pkg}@{version}" if ecosystem == "npm" else "pip install --upgrade {pkg}=={version}")
-            cmd = cmd_tpl.format(pkg=pkg_name, version=rec_ver)
+    def _collect_manifest_dependencies(self, root: Path) -> List[Dict[str, Any]]:
+        """Recorre el árbol de archivos extrayendo dependencias de todos los manifiestos soportados."""
+        deps: List[Dict[str, Any]] = []
 
-            # Si la versión no está fijada (unpinned)
-            if is_unpinned:
-                return {
-                    "recommended_version": rec_ver,
-                    "status": "minor_update",
-                    "is_compatible": True,
-                    "risk_level": "medium",
-                    "reason": f"Dependencia sin fijar (versión flotante). Se recomienda fijar a la versión estable {rec_ver} para compilaciones reproducibles.",
-                    "upgrade_command": cmd,
-                }
+        for req_file in root.rglob("*.txt"):
+            if ("requirements" in req_file.name.lower() or "deps" in req_file.name.lower()) and not self._is_ignored_path(req_file, root):
+                deps.extend(self._parse_requirements_txt(req_file, root))
 
-            # Verificar incompatibilidades declaradas
-            for incomp in info.get("incompatibilities", []):
-                cond = incomp.get("condition", "")
-                if cond.startswith("<"):
-                    threshold_ver = cond[1:]
-                    if compare_versions(clean_raw_ver, threshold_ver) < 0:
-                        return {
-                            "recommended_version": rec_ver,
-                            "status": "incompatible",
-                            "is_compatible": False,
-                            "risk_level": "critical",
-                            "reason": f"Incompatibilidad crítica: {incomp.get('reason', 'Versión no soportada')}",
-                            "upgrade_command": cmd,
-                        }
+        for pyproject in root.rglob("pyproject.toml"):
+            if not self._is_ignored_path(pyproject, root):
+                deps.extend(self._parse_pyproject_toml(pyproject, root))
 
-            # Comparar versión actual con recomendada
-            cmp = compare_versions(clean_raw_ver, rec_ver)
-            if cmp >= 0:
-                return {
-                    "recommended_version": rec_ver,
-                    "status": "up_to_date",
-                    "is_compatible": True,
-                    "risk_level": "low",
-                    "reason": "La dependencia se encuentra en una versión moderna, estable y compatible.",
-                    "upgrade_command": cmd,
-                }
+        for pipfile in root.rglob("Pipfile"):
+            if not self._is_ignored_path(pipfile, root):
+                deps.extend(self._parse_pipfile(pipfile, root))
 
-            cur_sem = parse_semver(clean_raw_ver)
-            rec_sem = parse_semver(rec_ver)
+        for pkg_file in root.rglob("package.json"):
+            if not self._is_ignored_path(pkg_file, root):
+                deps.extend(self._parse_package_json(pkg_file, root))
 
-            if cur_sem[0] < rec_sem[0]:
-                return {
-                    "recommended_version": rec_ver,
-                    "status": "major_update",
-                    "is_compatible": False,
-                    "risk_level": "high",
-                    "reason": f"Salto de versión mayor disponible (v{cur_sem[0]} → v{rec_sem[0]}). Puede requerir revisión de breaking changes.",
-                    "upgrade_command": cmd,
-                }
-            elif cur_sem[1] < rec_sem[1]:
-                return {
-                    "recommended_version": rec_ver,
-                    "status": "minor_update",
-                    "is_compatible": True,
-                    "risk_level": "medium",
-                    "reason": f"Actualización menor disponible (v{clean_raw_ver} → v{rec_ver}) con nuevas funciones y optimizaciones.",
-                    "upgrade_command": cmd,
-                }
-            else:
-                return {
-                    "recommended_version": rec_ver,
-                    "status": "patch_update",
-                    "is_compatible": True,
-                    "risk_level": "low",
-                    "reason": f"Parche de estabilidad disponible (v{clean_raw_ver} → v{rec_ver}) con correcciones de errores.",
-                    "upgrade_command": cmd,
-                }
+        for pom_file in root.rglob("pom.xml"):
+            if not self._is_ignored_path(pom_file, root):
+                deps.extend(self._parse_pom_xml(pom_file, root))
 
-        # Caso 2: Paquete no catalogado expresamente (heurística genérica SemVer)
+        for gomod in root.rglob("go.mod"):
+            if not self._is_ignored_path(gomod, root):
+                deps.extend(self._parse_go_mod(gomod, root))
+
+        for cargo in root.rglob("Cargo.toml"):
+            if not self._is_ignored_path(cargo, root):
+                deps.extend(self._parse_cargo_toml(cargo, root))
+
+        return deps
+
+    def _deduplicate_dependencies(self, deps: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """Elimina dependencias duplicadas dentro del mismo manifiesto y ecosistema."""
+        seen = set()
+        unique = []
+        for dep in deps:
+            key = f"{dep['ecosystem']}:{dep['package_name']}:{dep['source_file']}"
+            if key not in seen:
+                seen.add(key)
+                unique.append(dep)
+        return unique
+
+    def _evaluate_dependencies_list(
+        self,
+        deps: List[Dict[str, Any]],
+    ) -> Tuple[List[Dict[str, Any]], Dict[str, int]]:
+        """Evalúa individualmente cada dependencia y calcula los conteos por estado."""
+        evaluated: List[Dict[str, Any]] = []
+        counts = {"up_to_date": 0, "patch": 0, "minor": 0, "major": 0, "incompatible": 0}
+
+        for dep in deps:
+            pkg_name = dep["package_name"]
+            current_ver = dep["current_version"]
+            source_file = dep["source_file"]
+            ecosystem = dep["ecosystem"]
+
+            eval_res = self._evaluate_package(pkg_name.lower(), current_ver, ecosystem)
+            evaluated.append({
+                "package_name": pkg_name,
+                "ecosystem": ecosystem,
+                "source_file": source_file,
+                "current_version": current_ver or "unspecified",
+                "recommended_version": eval_res["recommended_version"],
+                "status": eval_res["status"],
+                "is_compatible": eval_res["is_compatible"],
+                "risk_level": eval_res["risk_level"],
+                "reason": eval_res["reason"],
+                "upgrade_command": eval_res["upgrade_command"],
+            })
+
+            status = eval_res["status"]
+            if status == "up_to_date":
+                counts["up_to_date"] += 1
+            elif status == "patch_update":
+                counts["patch"] += 1
+            elif status == "minor_update":
+                counts["minor"] += 1
+            elif status == "major_update":
+                counts["major"] += 1
+            elif status == "incompatible":
+                counts["incompatible"] += 1
+
+        return evaluated, counts
+
+    def _calculate_health_score(self, counts: Dict[str, int], total_deps: int) -> float:
+        """Calcula la puntuación ponderada de salud de dependencias (0 - 100)."""
+        if total_deps == 0:
+            return 100.0
+        penalty = (
+            (counts["incompatible"] * 30.0)
+            + (counts["major"] * 12.0)
+            + (counts["minor"] * 4.0)
+            + (counts["patch"] * 1.5)
+        )
+        return max(0.0, min(100.0, round(100.0 - penalty, 1)))
+
+    def _check_incompatibility_rules(
+        self,
+        info: Dict[str, Any],
+        clean_raw_ver: str,
+        rec_ver: str,
+        cmd: str,
+    ) -> Optional[Dict[str, Any]]:
+        """Verifica si la versión actual viola alguna regla de incompatibilidad explícita."""
+        for incomp in info.get("incompatibilities", []):
+            cond = incomp.get("condition", "")
+            if cond.startswith("<"):
+                threshold_ver = cond[1:]
+                if compare_versions(clean_raw_ver, threshold_ver) < 0:
+                    return {
+                        "recommended_version": rec_ver,
+                        "status": "incompatible",
+                        "is_compatible": False,
+                        "risk_level": "critical",
+                        "reason": f"Incompatibilidad crítica: {incomp.get('reason', 'Versión no soportada')}",
+                        "upgrade_command": cmd,
+                    }
+        return None
+
+    def _evaluate_catalog_package(
+        self,
+        info: Dict[str, Any],
+        pkg_name: str,
+        clean_raw_ver: str,
+        is_unpinned: bool,
+        ecosystem: str,
+    ) -> Dict[str, Any]:
+        """Evalúa un paquete registrado en el catálogo conocido."""
+        rec_ver = info["recommended"]
+        default_cmd = "npm install {pkg}@{version}" if ecosystem == "npm" else "pip install --upgrade {pkg}=={version}"
+        cmd_tpl = info.get("upgrade_command", default_cmd)
+        cmd = cmd_tpl.format(pkg=pkg_name, version=rec_ver)
+
+        if is_unpinned:
+            return {
+                "recommended_version": rec_ver,
+                "status": "minor_update",
+                "is_compatible": True,
+                "risk_level": "medium",
+                "reason": f"Dependencia sin fijar (versión flotante). Se recomienda fijar a la versión estable {rec_ver} para compilaciones reproducibles.",
+                "upgrade_command": cmd,
+            }
+
+        incomp_match = self._check_incompatibility_rules(info, clean_raw_ver, rec_ver, cmd)
+        if incomp_match:
+            return incomp_match
+
+        if compare_versions(clean_raw_ver, rec_ver) >= 0:
+            return {
+                "recommended_version": rec_ver,
+                "status": "up_to_date",
+                "is_compatible": True,
+                "risk_level": "low",
+                "reason": "La dependencia se encuentra en una versión moderna, estable y compatible.",
+                "upgrade_command": cmd,
+            }
+
+        cur_sem = parse_semver(clean_raw_ver)
+        rec_sem = parse_semver(rec_ver)
+
+        if cur_sem[0] < rec_sem[0]:
+            return {
+                "recommended_version": rec_ver,
+                "status": "major_update",
+                "is_compatible": False,
+                "risk_level": "high",
+                "reason": f"Salto de versión mayor disponible (v{cur_sem[0]} → v{rec_sem[0]}). Puede requerir revisión de breaking changes.",
+                "upgrade_command": cmd,
+            }
+        elif cur_sem[1] < rec_sem[1]:
+            return {
+                "recommended_version": rec_ver,
+                "status": "minor_update",
+                "is_compatible": True,
+                "risk_level": "medium",
+                "reason": f"Actualización menor disponible (v{clean_raw_ver} → v{rec_ver}) con nuevas funciones y optimizaciones.",
+                "upgrade_command": cmd,
+            }
+        else:
+            return {
+                "recommended_version": rec_ver,
+                "status": "patch_update",
+                "is_compatible": True,
+                "risk_level": "low",
+                "reason": f"Parche de estabilidad disponible (v{clean_raw_ver} → v{rec_ver}) con correcciones de errores.",
+                "upgrade_command": cmd,
+            }
+
+    def _evaluate_generic_package(
+        self,
+        pkg_name: str,
+        clean_raw_ver: str,
+        is_unpinned: bool,
+        ecosystem: str,
+    ) -> Dict[str, Any]:
+        """Evalúa un paquete no catalogado expresamente mediante heurísticas SemVer."""
+        up_cmd = f"pip install --upgrade {pkg_name}" if ecosystem == "python" else f"npm update {pkg_name}"
         if is_unpinned:
             return {
                 "recommended_version": "fijar versión",
@@ -719,30 +746,30 @@ class DependencyVersionAnalyzer:
                 "is_compatible": True,
                 "risk_level": "medium",
                 "reason": "Versión sin fijar en el manifiesto. Se aconseja especificar versión exacta o rango acotado.",
-                "upgrade_command": f"pip install --upgrade {pkg_name}" if ecosystem == "python" else f"npm update {pkg_name}",
+                "upgrade_command": up_cmd,
             }
 
         cur_sem = parse_semver(clean_raw_ver)
-        if cur_sem[0] == 0 and cur_sem[1] == 0 and cur_sem[2] == 0:
+        if cur_sem == (0, 0, 0):
             return {
                 "recommended_version": "1.0.0",
                 "status": "up_to_date",
                 "is_compatible": True,
                 "risk_level": "low",
                 "reason": "Versión activa sin advertencias conocidas.",
-                "upgrade_command": f"pip install --upgrade {pkg_name}" if ecosystem == "python" else f"npm update {pkg_name}",
+                "upgrade_command": up_cmd,
             }
 
-        # Si es versión 0.x inicial muy antigua
         if cur_sem[0] == 0 and cur_sem[1] < 5:
             rec_v = f"0.{cur_sem[1] + 1}.0"
+            rec_cmd = f"pip install --upgrade {pkg_name}=={rec_v}" if ecosystem == "python" else f"npm install {pkg_name}@{rec_v}"
             return {
                 "recommended_version": rec_v,
                 "status": "minor_update",
                 "is_compatible": True,
                 "risk_level": "medium",
                 "reason": f"Paquete en fase inicial pre-1.0 (v{clean_raw_ver}). Se sugiere actualizar a versión reciente {rec_v}.",
-                "upgrade_command": f"pip install --upgrade {pkg_name}=={rec_v}" if ecosystem == "python" else f"npm install {pkg_name}@{rec_v}",
+                "upgrade_command": rec_cmd,
             }
 
         return {
@@ -751,8 +778,18 @@ class DependencyVersionAnalyzer:
             "is_compatible": True,
             "risk_level": "low",
             "reason": "Dependencia en versión funcional y estable.",
-            "upgrade_command": f"pip install --upgrade {pkg_name}" if ecosystem == "python" else f"npm update {pkg_name}",
+            "upgrade_command": up_cmd,
         }
+
+    def _evaluate_package(self, pkg_name: str, current_ver: str, ecosystem: str) -> Dict[str, Any]:
+        """Evalúa un paquete individual contra el catálogo o heurísticas semver."""
+        info = self.catalog.get(pkg_name.lower())
+        clean_raw_ver = str(current_ver).strip() if current_ver else ""
+        is_unpinned = clean_raw_ver in ("", "unspecified", "*", "latest", "any")
+
+        if info:
+            return self._evaluate_catalog_package(info, pkg_name, clean_raw_ver, is_unpinned, ecosystem)
+        return self._evaluate_generic_package(pkg_name, clean_raw_ver, is_unpinned, ecosystem)
 
     # ── Parsers de Manifiestos ─────────────────────────────────────────
 
@@ -773,7 +810,6 @@ class DependencyVersionAnalyzer:
                     line = raw_line.split("#")[0].strip()
                     if not line or line.startswith("-") or line.startswith("@"):
                         continue
-                    # Match name==1.2.3, name>=1.2.3, name~=1.2.3, name, etc.
                     match = re.match(r"^([a-zA-Z0-9_\-\.]+)(?:\s*([=><~!^]+)\s*([\d\w\.\-]+))?", line)
                     if match:
                         name = match.group(1).strip()
@@ -795,16 +831,9 @@ class DependencyVersionAnalyzer:
         try:
             with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
                 data = json.load(f)
-                deps = data.get("dependencies") or {}
-                dev_deps = data.get("devDependencies") or {}
-                peer_deps = data.get("peerDependencies") or {}
-                opt_deps = data.get("optionalDependencies") or {}
-
                 all_npm_deps = {}
-                all_npm_deps.update(deps)
-                all_npm_deps.update(dev_deps)
-                all_npm_deps.update(peer_deps)
-                all_npm_deps.update(opt_deps)
+                for key in ("dependencies", "devDependencies", "peerDependencies", "optionalDependencies"):
+                    all_npm_deps.update(data.get(key) or {})
 
                 for name, ver in all_npm_deps.items():
                     clean_ver = re.sub(r"[\^~>=<]", "", str(ver)).strip()
@@ -978,6 +1007,7 @@ class DependencyVersionAnalyzer:
             ".gemini",
             ".agents",
             "coverage",
+            "temp_repos",
         }
         if base_path:
             try:
@@ -986,4 +1016,3 @@ class DependencyVersionAnalyzer:
             except ValueError:
                 pass
         return any(part in ignored for part in path.parts)
-
